@@ -1,0 +1,514 @@
+{
+  "overall": {
+    "questions": 20,
+    "answer": {
+      "correct": 12,
+      "total": 20,
+      "rate": 0.6
+    },
+    "citations": {
+      "correct": 11,
+      "total": 15,
+      "rate": 0.733
+    },
+    "refusal": {
+      "correct": 18,
+      "total": 20,
+      "rate": 0.9
+    },
+    "judge": {
+      "correct": 0,
+      "total": 0,
+      "rate": null
+    },
+    "errors": 0,
+    "latency_p50_s": 11.82,
+    "latency_p95_s": 32.39,
+    "latency_mean_s": 12.8
+  },
+  "by_category": {
+    "graph": {
+      "questions": 7,
+      "answer": {
+        "correct": 4,
+        "total": 7,
+        "rate": 0.571
+      },
+      "citations": {
+        "correct": 5,
+        "total": 7,
+        "rate": 0.714
+      },
+      "refusal": {
+        "correct": 6,
+        "total": 7,
+        "rate": 0.857
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 12.33,
+      "latency_p95_s": 30.91,
+      "latency_mean_s": 15.23
+    },
+    "documents": {
+      "questions": 7,
+      "answer": {
+        "correct": 3,
+        "total": 7,
+        "rate": 0.429
+      },
+      "citations": {
+        "correct": 6,
+        "total": 7,
+        "rate": 0.857
+      },
+      "refusal": {
+        "correct": 6,
+        "total": 7,
+        "rate": 0.857
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 8.29,
+      "latency_p95_s": 13.77,
+      "latency_mean_s": 9.05
+    },
+    "both": {
+      "questions": 1,
+      "answer": {
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "citations": {
+        "correct": 0,
+        "total": 1,
+        "rate": 0.0
+      },
+      "refusal": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 24.11,
+      "latency_p95_s": 24.11,
+      "latency_mean_s": 24.11
+    },
+    "no_answer": {
+      "questions": 5,
+      "answer": {
+        "correct": 5,
+        "total": 5,
+        "rate": 1.0
+      },
+      "citations": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal": {
+        "correct": 5,
+        "total": 5,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 12.08,
+      "latency_p95_s": 29.21,
+      "latency_mean_s": 12.37
+    }
+  },
+  "generated_at": "2026-12-10T19:22:56+00:00",
+  "dry_run": false,
+  "questions": [
+    {
+      "id": "G01",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 38.02,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G02",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 11.57,
+      "missing_facts": [
+        "num:419500000"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G03",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 7.08,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G04",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": false,
+      "refusal_correct": true,
+      "latency_s": 12.33,
+      "missing_facts": [],
+      "missing_citations": [
+        "Player:581678"
+      ],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G05",
+      "category": "graph",
+      "answerable": true,
+      "refused": true,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 14.33,
+      "missing_facts": [
+        "Genoa",
+        "Verona",
+        "Inter"
+      ],
+      "missing_citations": [
+        "Club:252"
+      ],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G06",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 13.22,
+      "missing_facts": [
+        "num:140000000"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G07",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 10.08,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "B01",
+      "category": "both",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": true,
+      "latency_s": 24.11,
+      "missing_facts": [
+        "Neymar",
+        "10%|10 %|10 per cent",
+        "num:22200000"
+      ],
+      "missing_citations": [
+        "Doc:fifa_football_agent_regulations"
+      ],
+      "forbidden_facts": [],
+      "route": "both",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D01",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 12.62,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D02",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 4.77,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D03",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 6.19,
+      "missing_facts": [
+        "three|num:3"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D04",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 9.27,
+      "missing_facts": [
+        "1995"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D05",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 7.92,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D06",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 14.26,
+      "missing_facts": [
+        "5%|5 %|5 per cent",
+        "3%|3 %|3 per cent",
+        "num:200000|200,000",
+        "10%|10 %|10 per cent"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D07",
+      "category": "documents",
+      "answerable": true,
+      "refused": true,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 8.29,
+      "missing_facts": [
+        "70%|70 %|70 per cent"
+      ],
+      "missing_citations": [
+        "Doc:uefa_clfs_2026"
+      ],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N01",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 0.0,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N02",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 17.7,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N03",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 32.09,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N04",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 0.0,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N05",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 12.08,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    }
+  ]
+}

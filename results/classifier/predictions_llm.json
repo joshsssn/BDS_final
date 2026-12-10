@@ -1,0 +1,11 @@
+{
+  "system": "llm",
+  "split": "test",
+  "n": 356,
+  "cached": 153,
+  "requested": 203,
+  "calls_batches": 9,
+  "fallbacks": 0,
+  "model": "qwen/qwen3.7-flash",
+  "seconds": 75.5
+}

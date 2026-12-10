@@ -15,6 +15,8 @@ short_description: GraphRAG + document RAG scout and a headline classifier
 
 A scouting assistant for football transfers (Business Data Science course project, AIDAMS).
 
+Code: <https://github.com/joshsssn/BDS_final> · Model: <https://huggingface.co/Joshssn/football-transfer-headline-classifier> · Graph dump: <https://huggingface.co/datasets/Joshssn/football-scout-graph>
+
 - **Ask the scout.** Questions about players, clubs, transfers and market values are answered from a Neo4j
   knowledge graph of 7 European leagues since 2015 (GraphRAG: a LangGraph agent plans up to 6 parameterised graph
   tool calls, and a deterministic verifier removes any claim whose graph ids or figures are not in the retrieved
@@ -36,7 +38,7 @@ A scouting assistant for football transfers (Business Data Science course projec
 - Facts: [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) (CC0), loaded into Neo4j;
   the graph dump is published as the dataset
   [Joshssn/football-scout-graph](https://huggingface.co/datasets/Joshssn/football-scout-graph).
-- Documents: FIFA and UEFA regulations (public, linked to their official source) and English Wikipedia pages
+- Documents: FIFA and UEFA regulations (© FIFA/UEFA, text extracts with their official source URL) and English Wikipedia pages
   (CC BY-SA 4.0). The full list is in the app's "About / limits" tab.
 - Headlines: headline, URL and label only, never the article text.
 

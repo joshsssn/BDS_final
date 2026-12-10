@@ -1,4 +1,4 @@
-"""Single entry point to the chat models. Owner: D.
+"""Single entry point to the chat models.
 
 `LLM_PROVIDER` selects the backend: `anthropic` (Claude API), `openai_compatible` (OpenRouter, NanoGPT or any
 OpenAI-compatible API, using `LLM_BASE_URL`) or `fake` (deterministic, no network: tests and CI).

@@ -1,0 +1,35 @@
+{
+  "reviewed": 304,
+  "reviewed_disagreements": 26,
+  "reviewed_sample": 278,
+  "corrected": 5,
+  "corrected_disagreements": 5,
+  "corrected_sample": 0,
+  "corrections": [
+    {
+      "id": "h0056",
+      "from": "rumour",
+      "to": "not_transfer"
+    },
+    {
+      "id": "h0322",
+      "from": "rumour",
+      "to": "denied_collapsed"
+    },
+    {
+      "id": "h2395",
+      "from": "not_transfer",
+      "to": "denied_collapsed"
+    },
+    {
+      "id": "h2415",
+      "from": "rumour",
+      "to": "not_transfer"
+    },
+    {
+      "id": "h2509",
+      "from": "denied_collapsed",
+      "to": "rumour"
+    }
+  ]
+}

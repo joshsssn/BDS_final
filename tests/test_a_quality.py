@@ -1,4 +1,4 @@
-"""Tests of the data-quality rules (scripts/data_quality.py) and of their effect on the ingestion. Owner: A."""
+"""Tests of the data-quality rules (scripts/data_quality.py) and of their effect on the ingestion."""
 
 from datetime import date
 

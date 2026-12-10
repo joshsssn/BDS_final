@@ -1,4 +1,4 @@
-"""ClubService on the mini graph (expected answers in tests/fixtures/README.md). Owner: B."""
+"""ClubService on the mini graph (expected answers in tests/fixtures/README.md)."""
 
 from datetime import date
 

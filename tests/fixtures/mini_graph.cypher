@@ -1,9 +1,9 @@
-// Mini-graphe de test : données FICTIVES qui respectent exactement docs/schema.md.
-// Owner : A. Chargé par tests/conftest.py dans le Neo4j de test (vidé avant chaque session de tests).
-// Les réponses attendues sont listées dans tests/fixtures/README.md : ne pas les casser.
-// Aucun point-virgule dans les chaînes : le chargeur découpe le fichier sur ce caractère.
+// Test mini graph: FICTITIOUS data that follows docs/schema.md exactly.
+// Loaded by tests/conftest.py into the test Neo4j (wiped before every test session).
+// The expected answers are listed in tests/fixtures/README.md: do not break them.
+// No semicolon inside strings: the loader splits the file on that character.
 
-// ---------- Pays et compétitions ----------
+// ---------- Countries and competitions ----------
 CREATE (:Country {code: 'FRA', name: 'France'}),
        (:Country {code: 'ENG', name: 'England'}),
        (:Country {code: 'POR', name: 'Portugal'}),
@@ -14,7 +14,7 @@ CREATE (:Competition {competition_id: 'FR1', name: 'Ligue 1'})-[:IN_COUNTRY]->(f
        (:Competition {competition_id: 'GB1', name: 'Premier League'})-[:IN_COUNTRY]->(eng),
        (:Competition {competition_id: 'PO1', name: 'Liga Portugal'})-[:IN_COUNTRY]->(por);
 
-// ---------- Clubs (même championnat de 2019 à 2024, une relation PLAYS_IN par saison) ----------
+// ---------- Clubs (same league from 2019 to 2024, one PLAYS_IN relationship per season) ----------
 UNWIND [
   {id: 1, name: 'Olympique Rivage', comp: 'FR1'},
   {id: 2, name: 'AS Montclair', comp: 'FR1'},
@@ -31,7 +31,7 @@ WITH c, comp
 UNWIND range(2019, 2024) AS season
 CREATE (c)-[:PLAYS_IN {season: season}]->(comp);
 
-// ---------- Joueurs (club actuel et nationalité) ----------
+// ---------- Players (current club and nationality) ----------
 UNWIND [
   {id: 1, name: 'Lucas Marchand', pos: 'Defender', sub: 'Left-Back', dob: '2003-04-12', value: 12000000, country: 'FRA', club: 1},
   {id: 2, name: 'Theo Garnier', pos: 'Midfield', sub: 'Central Midfield', dob: '2001-09-03', value: 25000000, country: 'FRA', club: 4},
@@ -56,7 +56,7 @@ CREATE (p:Player {player_id: row.id, name: row.name, position: row.pos, sub_posi
 CREATE (p)-[:PLAYS_FOR]->(club)
 CREATE (p)-[:CITIZEN_OF]->(country);
 
-// ---------- Transferts (t07 est un prêt sans montant, t12 a un montant inconnu) ----------
+// ---------- Transfers (t07 is a loan without a fee, t12 has an unknown fee) ----------
 UNWIND [
   {id: 't01', player: 3, src: 7, dst: 4, date: '2022-07-15', season: 2022, fee: 35000000, loan: false},
   {id: 't02', player: 4, src: 7, dst: 5, date: '2021-08-01', season: 2021, fee: 15000000, loan: false},
@@ -77,12 +77,12 @@ CREATE (p)-[:MADE]->(t)
 CREATE (t)-[:FROM]->(src)
 CREATE (t)-[:TO]->(dst);
 
-// ---------- Relation dérivée SENDS_TO (agrégée depuis les transferts, montants nuls exclus des sommes) ----------
+// ---------- Derived SENDS_TO (aggregated from the transfers, null fees left out of the sums) ----------
 MATCH (src:Club)<-[:FROM]-(t:Transfer)-[:TO]->(dst:Club)
 WITH src, dst, count(t) AS n, sum(coalesce(t.fee_eur, 0)) AS total
 CREATE (src)-[:SENDS_TO {count: n, total_fee_eur: total}]->(dst);
 
-// ---------- Relation dérivée PLAYED_WITH (stockée une fois, du plus petit player_id vers le plus grand) ----------
+// ---------- Derived PLAYED_WITH (stored once, from the smaller player_id to the larger) ----------
 UNWIND [
   {a: 1, b: 6, matches: 12, first: 2024, last: 2024},
   {a: 1, b: 13, matches: 35, first: 2022, last: 2023},
@@ -102,7 +102,7 @@ UNWIND [
 MATCH (a:Player {player_id: row.a}), (b:Player {player_id: row.b})
 CREATE (a)-[:PLAYED_WITH {matches: row.matches, first_season: row.first, last_season: row.last}]->(b);
 
-// ---------- Valorisations ----------
+// ---------- Valuations ----------
 UNWIND [
   {player: 1, date: '2022-06-30', value: 3000000},
   {player: 1, date: '2023-06-30', value: 7000000},
@@ -114,7 +114,7 @@ MATCH (p:Player {player_id: row.player})
 CREATE (p)-[:HAS_VALUATION]->(:Valuation {valuation_id: toString(row.player) + '-' + row.date,
                                            date: date(row.date), value_eur: row.value});
 
-// ---------- Rumeurs : r1 en attente, r2 confirmée par le transfert t01 ----------
+// ---------- Rumours: r1 pending, r2 confirmed by transfer t01 ----------
 MATCH (p5:Player {player_id: 5}), (c6:Club {club_id: 6}), (p3:Player {player_id: 3}), (c4:Club {club_id: 4}),
       (t01:Transfer {transfer_id: 't01'})
 CREATE (a1:Article {url: 'https://example.org/news/1', source: 'example-sport', title: 'Wexley watching Santos',
@@ -128,7 +128,7 @@ CREATE (r2:Rumour {rumour_id: 'r2', status: 'confirmed', confidence: 0.8,
 CREATE (a1)-[:REPORTS]->(r1), (r1)-[:ABOUT]->(p5), (r1)-[:TARGET]->(c6)
 CREATE (a2)-[:REPORTS]->(r2), (r2)-[:ABOUT]->(p3), (r2)-[:TARGET]->(c4), (r2)-[:CONFIRMED_BY]->(t01);
 
-// ---------- Prédiction stockée (hypothèse du modèle, jamais un fait) ----------
+// ---------- Stored prediction (a model hypothesis, never a fact) ----------
 MATCH (p9:Player {player_id: 9}), (c5:Club {club_id: 5}), (c7:Club {club_id: 7})
 CREATE (p9)-[:PREDICTED_MOVE {prob: 0.42, model_version: 'fixture'}]->(c5)
 CREATE (c7)-[:PREDICTED_LINK {prob: 0.37, model_version: 'fixture'}]->(c5);

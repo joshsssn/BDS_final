@@ -22,10 +22,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPACE_DIR = ROOT / "space"
 SPACE_REPO = "Joshssn/football-scout-assistant"
 DEFAULT_STAGING = ROOT / "data" / "space_build"  # under data/: git-ignored
-DUMP_DIR = ROOT / "data" / "graph_dump"
 
 # (source relative to the repo root, destination in the Space repo)
 ROOT_FILES = [

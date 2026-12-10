@@ -1,0 +1,298 @@
+{
+  "overall": {
+    "questions": 10,
+    "answer": {
+      "correct": 7,
+      "total": 10,
+      "rate": 0.7
+    },
+    "citations": {
+      "correct": 5,
+      "total": 7,
+      "rate": 0.714
+    },
+    "refusal": {
+      "correct": 8,
+      "total": 10,
+      "rate": 0.8
+    },
+    "judge": {
+      "correct": 0,
+      "total": 0,
+      "rate": null
+    },
+    "errors": 1,
+    "latency_p50_s": 13.01,
+    "latency_p95_s": 29.71,
+    "latency_mean_s": 14.83
+  },
+  "by_category": {
+    "graph": {
+      "questions": 4,
+      "answer": {
+        "correct": 2,
+        "total": 4,
+        "rate": 0.5
+      },
+      "citations": {
+        "correct": 2,
+        "total": 4,
+        "rate": 0.5
+      },
+      "refusal": {
+        "correct": 2,
+        "total": 4,
+        "rate": 0.5
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 1,
+      "latency_p50_s": 12.86,
+      "latency_p95_s": 33.16,
+      "latency_mean_s": 16.89
+    },
+    "documents": {
+      "questions": 3,
+      "answer": {
+        "correct": 2,
+        "total": 3,
+        "rate": 0.667
+      },
+      "citations": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "refusal": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 18.53,
+      "latency_p95_s": 19.58,
+      "latency_mean_s": 15.65
+    },
+    "no_answer": {
+      "questions": 3,
+      "answer": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "citations": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal": {
+        "correct": 3,
+        "total": 3,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 12.48,
+      "latency_p95_s": 20.38,
+      "latency_mean_s": 11.25
+    }
+  },
+  "generated_at": "2026-12-10T19:48:58+00:00",
+  "dry_run": false,
+  "questions": [
+    {
+      "id": "FG01",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 36.62,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FG02",
+      "category": "graph",
+      "answerable": true,
+      "refused": true,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 5.24,
+      "missing_facts": [
+        "num:2909390000"
+      ],
+      "missing_citations": [
+        "Competition:GB1"
+      ],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FG03",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 12.17,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FG04",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 13.549,
+      "missing_facts": [
+        "Szczesny"
+      ],
+      "missing_citations": [
+        "Player:148455",
+        "Player:937958",
+        "Player:44058"
+      ],
+      "forbidden_facts": [],
+      "route": null,
+      "error": "ValidationError: 1 validation error for AgentDraft\nclaims.0.text\n  Field required [type=missing, input_value={'claim': 'Mohamed\\u202fS...4058', 'Player:937958']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing",
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FD01",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 19.7,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FD02",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 8.72,
+      "missing_facts": [
+        "six months|6 months"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FD03",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 18.53,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FN01",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 0.0,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FN02",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 12.48,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "FN03",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 21.26,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    }
+  ]
+}

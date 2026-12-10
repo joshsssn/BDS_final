@@ -1,17 +1,16 @@
-# Link prediction report (role C)
+# Link prediction report
 
 Question: **which pairs of clubs that never traded will trade within the next two seasons?** The answer feeds
 `PREDICTED_LINK` (club to club) and `PREDICTED_MOVE` (player to club). Both are hypotheses of a model, never facts.
 
 Reproduce: `make data`, then `python -m ml.train_link_prediction --no-write` (about 1 minute, no Neo4j needed);
-without `--no-write` the predictions are written to the Neo4j of `.env`. `python -m ml.fastrp_experiment` reruns the
-embedding experiment (section 5). Every number below comes from these two commands, with the data cut at
-`AS_OF = 2026-10-20` (pinned in `ml/dataset.py`, so that a later run on the same DuckDB file gives the same numbers).
-The notebook `demo.ipynb` shows the same results with charts.
+without `--no-write` the predictions are written to the Neo4j of `.env`. Every number below comes from this command,
+except section 5 (a one-off experiment whose script was not kept), with the data cut at `AS_OF = 2026-10-20` (pinned in
+`ml/dataset.py`, so that a later run on the same DuckDB file gives the same numbers).
 
 ## 1. Data and universe
 
-Read straight from the Transfermarkt DuckDB file, with the ingestion code of role A (`scripts/seed_data.py`,
+Read straight from the Transfermarkt DuckDB file, with the ingestion code (`scripts/seed_data.py`,
 `scripts/data_quality.py`) so that the ML and the graph share one universe:
 
 - **scope clubs**: 223 clubs that played a league game of `SCOPE_COMPETITIONS` (GB1, ES1, IT1, L1, FR1, PO1, NL1)
@@ -83,7 +82,7 @@ Honest reading:
   preferential attachment +0.26, Adamic-Adar -0.08 (it duplicates common neighbours), PageRank gap -0.06.
   Shared trading partners and the domestic market carry the signal.
 
-## 5. Does a FastRP embedding of clubs help? (C4: no, not kept)
+## 5. Does a FastRP embedding of clubs help? (no, not kept)
 
 The `embedding` written by `GdsService.refresh` would leak (it is computed on every season, label windows included),
 so FastRP is recomputed in numpy on each 4-season feature graph with the settings of `refresh` (weights 0, 1, 1,
@@ -117,7 +116,7 @@ add noise with about 1,400 positives to learn from, and lose. **Not kept**: the 
    `trained_until = 2024` (last labelled season the model saw). A new run deletes older `lp-` predictions, never the
    `fixture` ones of the test graph.
 
-Run on the full graph (ingestion of A: 2,232 clubs, 17,856 players), about 35 s including the write:
+Run on the full graph (full ingestion: 2,232 clubs, 17,856 players), about 35 s including the write:
 **1,115 `PREDICTED_LINK`** (corrected probability 0.002 to 0.61, median 0.28) and **41,961 `PREDICTED_MOVE`** for
 13,987 players. Most probable new pairs: Hellas Verona <-> Como (0.61), Stade Rennais -> RC Lens (0.58),
 Wolverhampton -> Burnley (0.57), Nottingham Forest -> Bournemouth (0.57). Example: Bradley Barcola
@@ -127,7 +126,7 @@ Wolverhampton -> Burnley (0.57), Nottingham Forest -> Bournemouth (0.57). Exampl
 
 - **Schema**: `PREDICTED_*` relationships are a separate layer (`docs/schema.md`), never stored in `SENDS_TO` or
   `Rumour`.
-- **API**: `GET /api/players/{id}/predicted-moves` returns `PredictedMove` objects with `nature: "predicted"`,
+- **Service**: `GdsService.predicted_moves` returns `PredictedMove` objects with `nature: "predicted"`,
   `basis: "club_pair"`, `probability`, `horizon_seasons`, `trained_until` and `model_version`.
 - **Agent**: the `predicted_moves` tool tags its result `nature="predicted"` with evidence
   `PREDICTED_MOVE:<player>-><club>`; the verifier forces any claim citing it to `predicted`, and the answer shows it

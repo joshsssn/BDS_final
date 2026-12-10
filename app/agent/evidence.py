@@ -1,4 +1,4 @@
-"""Evidence checks of the verifier: do `Label:id` ids exist in the graph, which numbers a claim cites. Owner: D.
+"""Evidence checks of the verifier: do `Label:id` ids exist in the graph, which numbers a claim cites.
 
 Queries are fixed strings chosen from a closed table (one per label), and the ids are passed as parameters.
 """

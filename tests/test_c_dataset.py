@@ -1,4 +1,4 @@
-"""ml.dataset on small synthetic data (no Neo4j, no real DuckDB file). Owner: C."""
+"""ml.dataset on small synthetic data (no Neo4j, no real DuckDB file)."""
 
 import math
 from datetime import date
@@ -114,7 +114,7 @@ def test_scope_restricts_candidate_pairs():
 
 @pytest.fixture(name="duckdb_file")
 def duckdb_file_fixture(tmp_path):
-    """A tiny DuckDB file with the Transfermarkt tables read by the ingestion queries of A."""
+    """A tiny DuckDB file with the Transfermarkt tables read by the ingestion queries."""
     path = tmp_path / "mini.duckdb"
     with duckdb.connect(str(path)) as con:
         con.execute("CREATE TABLE competitions (competition_id VARCHAR, country_name VARCHAR)")

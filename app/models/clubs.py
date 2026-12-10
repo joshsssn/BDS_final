@@ -1,4 +1,4 @@
-"""Club models. Owner: B."""
+"""Club models."""
 
 from pydantic import BaseModel, ConfigDict
 

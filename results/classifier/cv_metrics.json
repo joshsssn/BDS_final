@@ -1,0 +1,841 @@
+{
+  "n": 1780,
+  "n_folds": 5,
+  "seed": 42,
+  "label_counts": {
+    "rumour": 296,
+    "confirmed": 97,
+    "denied_collapsed": 51,
+    "not_transfer": 1336
+  },
+  "fold_sizes": [
+    356,
+    356,
+    356,
+    356,
+    356
+  ],
+  "systems": {
+    "finetuned": {
+      "summary": {
+        "accuracy": {
+          "mean": 0.9096,
+          "std": 0.0111
+        },
+        "macro_f1": {
+          "mean": 0.7393,
+          "std": 0.0258
+        },
+        "per_class_f1": {
+          "rumour": {
+            "mean": 0.8064,
+            "std": 0.0185
+          },
+          "confirmed": {
+            "mean": 0.8334,
+            "std": 0.0416
+          },
+          "denied_collapsed": {
+            "mean": 0.3587,
+            "std": 0.0639
+          },
+          "not_transfer": {
+            "mean": 0.9587,
+            "std": 0.0081
+          }
+        }
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "n": 356,
+          "accuracy": 0.927,
+          "macro_f1": 0.766,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8393,
+              "recall": 0.7966,
+              "f1": 0.8174,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.8571,
+              "recall": 0.9,
+              "f1": 0.878,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.6,
+              "recall": 0.3,
+              "f1": 0.4,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9562,
+              "recall": 0.9813,
+              "f1": 0.9686,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 2,
+          "n": 356,
+          "accuracy": 0.8989,
+          "macro_f1": 0.7109,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8302,
+              "recall": 0.7458,
+              "f1": 0.7857,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.8421,
+              "recall": 0.8,
+              "f1": 0.8205,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.2727,
+              "recall": 0.3,
+              "f1": 0.2857,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9414,
+              "recall": 0.9625,
+              "f1": 0.9519,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 3,
+          "n": 356,
+          "accuracy": 0.9017,
+          "macro_f1": 0.7165,
+          "per_class": {
+            "rumour": {
+              "precision": 0.7879,
+              "recall": 0.8814,
+              "f1": 0.832,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.75,
+              "recall": 0.7895,
+              "f1": 0.7692,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.3333,
+              "recall": 0.3,
+              "f1": 0.3158,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9617,
+              "recall": 0.9366,
+              "f1": 0.949,
+              "support": 268
+            }
+          }
+        },
+        {
+          "fold": 4,
+          "n": 356,
+          "accuracy": 0.9129,
+          "macro_f1": 0.7644,
+          "per_class": {
+            "rumour": {
+              "precision": 0.7222,
+              "recall": 0.8814,
+              "f1": 0.7939,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.9375,
+              "recall": 0.7895,
+              "f1": 0.8571,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.5714,
+              "recall": 0.3636,
+              "f1": 0.4444,
+              "support": 11
+            },
+            "not_transfer": {
+              "precision": 0.9732,
+              "recall": 0.9513,
+              "f1": 0.9621,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 5,
+          "n": 356,
+          "accuracy": 0.9073,
+          "macro_f1": 0.7387,
+          "per_class": {
+            "rumour": {
+              "precision": 0.7612,
+              "recall": 0.85,
+              "f1": 0.8031,
+              "support": 60
+            },
+            "confirmed": {
+              "precision": 0.8421,
+              "recall": 0.8421,
+              "f1": 0.8421,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.3077,
+              "recall": 0.4,
+              "f1": 0.3478,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9805,
+              "recall": 0.9438,
+              "f1": 0.9618,
+              "support": 267
+            }
+          }
+        }
+      ],
+      "pooled": {
+        "accuracy": 0.9096,
+        "macro_f1": 0.7382,
+        "per_class": {
+          "rumour": {
+            "precision": 0.7834,
+            "recall": 0.8311,
+            "f1": 0.8066,
+            "support": 296
+          },
+          "confirmed": {
+            "precision": 0.8421,
+            "recall": 0.8247,
+            "f1": 0.8333,
+            "support": 97
+          },
+          "denied_collapsed": {
+            "precision": 0.3778,
+            "recall": 0.3333,
+            "f1": 0.3542,
+            "support": 51
+          },
+          "not_transfer": {
+            "precision": 0.9623,
+            "recall": 0.9551,
+            "f1": 0.9587,
+            "support": 1336
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "rumour",
+            "confirmed",
+            "denied_collapsed",
+            "not_transfer"
+          ],
+          "matrix": [
+            [
+              246,
+              2,
+              15,
+              33
+            ],
+            [
+              10,
+              80,
+              0,
+              7
+            ],
+            [
+              24,
+              0,
+              17,
+              10
+            ],
+            [
+              34,
+              13,
+              13,
+              1276
+            ]
+          ]
+        }
+      }
+    },
+    "zeroshot": {
+      "summary": {
+        "accuracy": {
+          "mean": 0.2635,
+          "std": 0.014
+        },
+        "macro_f1": {
+          "mean": 0.2262,
+          "std": 0.0114
+        },
+        "per_class_f1": {
+          "rumour": {
+            "mean": 0.2899,
+            "std": 0.046
+          },
+          "confirmed": {
+            "mean": 0.2329,
+            "std": 0.0214
+          },
+          "denied_collapsed": {
+            "mean": 0.0841,
+            "std": 0.0166
+          },
+          "not_transfer": {
+            "mean": 0.2977,
+            "std": 0.0364
+          }
+        }
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "n": 356,
+          "accuracy": 0.2528,
+          "macro_f1": 0.214,
+          "per_class": {
+            "rumour": {
+              "precision": 0.1875,
+              "recall": 0.3559,
+              "f1": 0.2456,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.15,
+              "recall": 0.9,
+              "f1": 0.2571,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.0357,
+              "recall": 0.2,
+              "f1": 0.0606,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.7206,
+              "recall": 0.1835,
+              "f1": 0.2925,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 2,
+          "n": 356,
+          "accuracy": 0.2528,
+          "macro_f1": 0.2285,
+          "per_class": {
+            "rumour": {
+              "precision": 0.2462,
+              "recall": 0.5424,
+              "f1": 0.3386,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.136,
+              "recall": 0.85,
+              "f1": 0.2345,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.0625,
+              "recall": 0.3,
+              "f1": 0.1034,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.717,
+              "recall": 0.1423,
+              "f1": 0.2375,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 3,
+          "n": 356,
+          "accuracy": 0.2725,
+          "macro_f1": 0.233,
+          "per_class": {
+            "rumour": {
+              "precision": 0.2101,
+              "recall": 0.4237,
+              "f1": 0.2809,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.1468,
+              "recall": 0.8421,
+              "f1": 0.25,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.0492,
+              "recall": 0.3,
+              "f1": 0.0845,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.791,
+              "recall": 0.1978,
+              "f1": 0.3164,
+              "support": 268
+            }
+          }
+        },
+        {
+          "fold": 4,
+          "n": 356,
+          "accuracy": 0.2556,
+          "macro_f1": 0.2152,
+          "per_class": {
+            "rumour": {
+              "precision": 0.1811,
+              "recall": 0.3898,
+              "f1": 0.2473,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.1207,
+              "recall": 0.7368,
+              "f1": 0.2074,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.0577,
+              "recall": 0.2727,
+              "f1": 0.0952,
+              "support": 11
+            },
+            "not_transfer": {
+              "precision": 0.8361,
+              "recall": 0.191,
+              "f1": 0.311,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 5,
+          "n": 356,
+          "accuracy": 0.2837,
+          "macro_f1": 0.2402,
+          "per_class": {
+            "rumour": {
+              "precision": 0.2589,
+              "recall": 0.4833,
+              "f1": 0.3372,
+              "support": 60
+            },
+            "confirmed": {
+              "precision": 0.1261,
+              "recall": 0.7368,
+              "f1": 0.2154,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.0441,
+              "recall": 0.3,
+              "f1": 0.0769,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.8462,
+              "recall": 0.206,
+              "f1": 0.3313,
+              "support": 267
+            }
+          }
+        }
+      ],
+      "pooled": {
+        "accuracy": 0.2635,
+        "macro_f1": 0.2262,
+        "per_class": {
+          "rumour": {
+            "precision": 0.2167,
+            "recall": 0.4392,
+            "f1": 0.2902,
+            "support": 296
+          },
+          "confirmed": {
+            "precision": 0.136,
+            "recall": 0.8144,
+            "f1": 0.233,
+            "support": 97
+          },
+          "denied_collapsed": {
+            "precision": 0.0491,
+            "recall": 0.2745,
+            "f1": 0.0833,
+            "support": 51
+          },
+          "not_transfer": {
+            "precision": 0.7834,
+            "recall": 0.1841,
+            "f1": 0.2982,
+            "support": 1336
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "rumour",
+            "confirmed",
+            "denied_collapsed",
+            "not_transfer"
+          ],
+          "matrix": [
+            [
+              130,
+              80,
+              47,
+              39
+            ],
+            [
+              8,
+              79,
+              6,
+              4
+            ],
+            [
+              5,
+              7,
+              14,
+              25
+            ],
+            [
+              457,
+              415,
+              218,
+              246
+            ]
+          ]
+        }
+      }
+    },
+    "llm": {
+      "summary": {
+        "accuracy": {
+          "mean": 0.927,
+          "std": 0.0132
+        },
+        "macro_f1": {
+          "mean": 0.8024,
+          "std": 0.028
+        },
+        "per_class_f1": {
+          "rumour": {
+            "mean": 0.8395,
+            "std": 0.0367
+          },
+          "confirmed": {
+            "mean": 0.8441,
+            "std": 0.0335
+          },
+          "denied_collapsed": {
+            "mean": 0.555,
+            "std": 0.0707
+          },
+          "not_transfer": {
+            "mean": 0.971,
+            "std": 0.0045
+          }
+        }
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "n": 356,
+          "accuracy": 0.941,
+          "macro_f1": 0.8252,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8548,
+              "recall": 0.8983,
+              "f1": 0.876,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.8571,
+              "recall": 0.9,
+              "f1": 0.878,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.5455,
+              "recall": 0.6,
+              "f1": 0.5714,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9847,
+              "recall": 0.9663,
+              "f1": 0.9754,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 2,
+          "n": 356,
+          "accuracy": 0.9354,
+          "macro_f1": 0.8371,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8387,
+              "recall": 0.8814,
+              "f1": 0.8595,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.7407,
+              "recall": 1.0,
+              "f1": 0.8511,
+              "support": 20
+            },
+            "denied_collapsed": {
+              "precision": 0.6364,
+              "recall": 0.7,
+              "f1": 0.6667,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9922,
+              "recall": 0.9513,
+              "f1": 0.9713,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 3,
+          "n": 356,
+          "accuracy": 0.9129,
+          "macro_f1": 0.7701,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8103,
+              "recall": 0.7966,
+              "f1": 0.8034,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.7083,
+              "recall": 0.8947,
+              "f1": 0.7907,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.4118,
+              "recall": 0.7,
+              "f1": 0.5185,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9883,
+              "recall": 0.9478,
+              "f1": 0.9676,
+              "support": 268
+            }
+          }
+        },
+        {
+          "fold": 4,
+          "n": 356,
+          "accuracy": 0.9129,
+          "macro_f1": 0.7845,
+          "per_class": {
+            "rumour": {
+              "precision": 0.7656,
+              "recall": 0.8305,
+              "f1": 0.7967,
+              "support": 59
+            },
+            "confirmed": {
+              "precision": 0.75,
+              "recall": 0.9474,
+              "f1": 0.8372,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.4667,
+              "recall": 0.6364,
+              "f1": 0.5385,
+              "support": 11
+            },
+            "not_transfer": {
+              "precision": 0.9921,
+              "recall": 0.9401,
+              "f1": 0.9654,
+              "support": 267
+            }
+          }
+        },
+        {
+          "fold": 5,
+          "n": 356,
+          "accuracy": 0.9326,
+          "macro_f1": 0.7953,
+          "per_class": {
+            "rumour": {
+              "precision": 0.8929,
+              "recall": 0.8333,
+              "f1": 0.8621,
+              "support": 60
+            },
+            "confirmed": {
+              "precision": 0.76,
+              "recall": 1.0,
+              "f1": 0.8636,
+              "support": 19
+            },
+            "denied_collapsed": {
+              "precision": 0.4,
+              "recall": 0.6,
+              "f1": 0.48,
+              "support": 10
+            },
+            "not_transfer": {
+              "precision": 0.9885,
+              "recall": 0.9625,
+              "f1": 0.9753,
+              "support": 267
+            }
+          }
+        }
+      ],
+      "pooled": {
+        "accuracy": 0.927,
+        "macro_f1": 0.8011,
+        "per_class": {
+          "rumour": {
+            "precision": 0.8311,
+            "recall": 0.848,
+            "f1": 0.8395,
+            "support": 296
+          },
+          "confirmed": {
+            "precision": 0.7603,
+            "recall": 0.9485,
+            "f1": 0.844,
+            "support": 97
+          },
+          "denied_collapsed": {
+            "precision": 0.4783,
+            "recall": 0.6471,
+            "f1": 0.55,
+            "support": 51
+          },
+          "not_transfer": {
+            "precision": 0.9891,
+            "recall": 0.9536,
+            "f1": 0.971,
+            "support": 1336
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "rumour",
+            "confirmed",
+            "denied_collapsed",
+            "not_transfer"
+          ],
+          "matrix": [
+            [
+              251,
+              11,
+              30,
+              4
+            ],
+            [
+              2,
+              92,
+              0,
+              3
+            ],
+            [
+              11,
+              0,
+              33,
+              7
+            ],
+            [
+              38,
+              18,
+              6,
+              1274
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "llm_stats": {
+    "cached": 817,
+    "requested": 963,
+    "calls_batches": 39,
+    "fallbacks": 0,
+    "model": "qwen/qwen3.7-flash"
+  },
+  "finetuned_folds": [
+    {
+      "fold": 1,
+      "n_train": 1282,
+      "n_val": 142,
+      "best_epoch": 5,
+      "train_seconds": 92.3,
+      "epochs_run": 6
+    },
+    {
+      "fold": 2,
+      "n_train": 1282,
+      "n_val": 142,
+      "best_epoch": 2,
+      "train_seconds": 62.2,
+      "epochs_run": 4
+    },
+    {
+      "fold": 3,
+      "n_train": 1282,
+      "n_val": 142,
+      "best_epoch": 4,
+      "train_seconds": 91.9,
+      "epochs_run": 6
+    },
+    {
+      "fold": 4,
+      "n_train": 1282,
+      "n_val": 142,
+      "best_epoch": 5,
+      "train_seconds": 93.5,
+      "epochs_run": 6
+    },
+    {
+      "fold": 5,
+      "n_train": 1282,
+      "n_val": 142,
+      "best_epoch": 6,
+      "train_seconds": 93.2,
+      "epochs_run": 6
+    }
+  ],
+  "seconds": 766.5,
+  "notes": [
+    "LLM: 963 headline(s) newly requested in 39 batch(es), 0 fallback(s) counted as `not_transfer`"
+  ]
+}

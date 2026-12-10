@@ -1,4 +1,4 @@
-"""Tests of the ingestion (scripts/seed_data.py). Owner: A.
+"""Tests of the ingestion (scripts/seed_data.py).
 
 Unit tests need no database. Integration tests build a tiny DuckDB file shaped like transfermarkt-datasets,
 with negative ids and `test-a-` codes only, load it into the test Neo4j and delete everything they created.

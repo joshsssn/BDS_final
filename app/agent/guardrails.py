@@ -1,4 +1,4 @@
-"""Validation of LLM-generated Cypher. Owner: D.
+"""Validation of LLM-generated Cypher.
 
 The allow-lists below mirror docs/schema.md: a generated query may only touch these labels and types.
 

@@ -1,4 +1,4 @@
-"""Checks that the mini graph matches tests/fixtures/README.md. Owner: A."""
+"""Checks that the mini graph matches tests/fixtures/README.md."""
 
 import pytest
 

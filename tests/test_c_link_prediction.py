@@ -1,4 +1,4 @@
-"""ml.train_link_prediction: metrics, probability correction, selection and Neo4j write-back. Owner: C."""
+"""ml.train_link_prediction: metrics, probability correction, selection and Neo4j write-back."""
 
 import numpy as np
 import pandas as pd
@@ -95,7 +95,7 @@ ORDER BY player
 
 @pytest.fixture(name="own_nodes")
 def own_nodes_fixture(neo4j_db):
-    """Three clubs and two players of role C; both players play for the first club."""
+    """Three clubs and two players of this test module; both players play for the first club."""
     neo4j_db.write(CREATE_CLUBS, {"clubs": CLUBS})
     neo4j_db.write(CREATE_PLAYERS, {"club": CLUBS[0], "players": PLAYERS})
     yield neo4j_db

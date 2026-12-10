@@ -1,10 +1,9 @@
-"""GdsService: unit tests with a fake client, then GDS runs on the mini graph. Owner: C."""
+"""GdsService: unit tests with a fake client, then GDS runs on the mini graph."""
 
 import pytest
 from neo4j.exceptions import Neo4jError, ServiceUnavailable
 
-from app.routers.network import get_admin_gds_service
-from app.services.gds import DROP, FASTRP, GDS_TIMEOUT_S, PAGERANK, GdsService
+from app.services.gds import DROP, FASTRP, PAGERANK, GdsService
 
 CLEANUP = (
     "MATCH (c:Club) REMOVE c.pagerank, c.community_id, c.betweenness",
@@ -161,16 +160,6 @@ def test_a_failing_drop_does_not_hide_the_error_nor_skip_the_other_drop():
     assert sum(1 for query, _ in client.calls if query == DROP) == 2
 
 
-def test_refresh_endpoint_uses_the_long_timeout_client(monkeypatch):
-    shared = object()
-    monkeypatch.setattr("app.routers.network.get_client", lambda: shared)
-    monkeypatch.setattr("app.routers.network.get_gds_admin_client", lambda: "admin client")
-    assert get_admin_gds_service(shared).client == "admin client"
-    override = RecordingClient()
-    assert get_admin_gds_service(override).client is override  # a test override is kept
-    assert GDS_TIMEOUT_S > 10
-
-
 @pytest.mark.neo4j
 @pytest.mark.gds
 def test_gateways_sorted_by_betweenness(refreshed):
@@ -181,16 +170,3 @@ def test_gateways_sorted_by_betweenness(refreshed):
     assert len(refreshed[0].gateways(3)) == 3
 
 
-@pytest.mark.neo4j
-@pytest.mark.gds
-def test_gds_routes_end_to_end(refreshed, api):
-    assert refreshed
-    similar = api.get("/api/players/1/similar", params={"k": 3})
-    assert similar.status_code == 200
-    assert len(similar.json()) == 3 and 1 not in [player["player_id"] for player in similar.json()]
-    gateways = api.get("/api/clubs/gateways", params={"limit": 2})
-    assert gateways.status_code == 200 and len(gateways.json()) == 2
-    hubs = api.get("/api/clubs/hubs", params={"limit": 8}).json()
-    assert {hub["club_id"] for hub in hubs} == set(range(1, 9))
-    assert api.get("/api/network/communities").status_code == 200
-    assert api.get("/api/clubs/gateways", params={"limit": 0}).status_code == 422

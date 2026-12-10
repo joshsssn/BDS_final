@@ -1,0 +1,615 @@
+{
+  "overall": {
+    "questions": 20,
+    "answer": {
+      "correct": 15,
+      "total": 20,
+      "rate": 0.75
+    },
+    "citations": {
+      "correct": 13,
+      "total": 15,
+      "rate": 0.867
+    },
+    "refusal": {
+      "correct": 17,
+      "total": 20,
+      "rate": 0.85
+    },
+    "judge": {
+      "correct": 0,
+      "total": 0,
+      "rate": null
+    },
+    "errors": 2,
+    "latency_p50_s": 12.19,
+    "latency_p95_s": 31.47,
+    "latency_mean_s": 15.42
+  },
+  "by_category": {
+    "graph": {
+      "questions": 7,
+      "answer": {
+        "correct": 7,
+        "total": 7,
+        "rate": 1.0
+      },
+      "citations": {
+        "correct": 7,
+        "total": 7,
+        "rate": 1.0
+      },
+      "refusal": {
+        "correct": 7,
+        "total": 7,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 20.73,
+      "latency_p95_s": 31.17,
+      "latency_mean_s": 19.99
+    },
+    "documents": {
+      "questions": 7,
+      "answer": {
+        "correct": 3,
+        "total": 7,
+        "rate": 0.429
+      },
+      "citations": {
+        "correct": 5,
+        "total": 7,
+        "rate": 0.714
+      },
+      "refusal": {
+        "correct": 5,
+        "total": 7,
+        "rate": 0.714
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 2,
+      "latency_p50_s": 12.15,
+      "latency_p95_s": 17.27,
+      "latency_mean_s": 12.99
+    },
+    "both": {
+      "questions": 1,
+      "answer": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "citations": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "refusal": {
+        "correct": 1,
+        "total": 1,
+        "rate": 1.0
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 32.88,
+      "latency_p95_s": 32.88,
+      "latency_mean_s": 32.88
+    },
+    "no_answer": {
+      "questions": 5,
+      "answer": {
+        "correct": 4,
+        "total": 5,
+        "rate": 0.8
+      },
+      "citations": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "refusal": {
+        "correct": 4,
+        "total": 5,
+        "rate": 0.8
+      },
+      "judge": {
+        "correct": 0,
+        "total": 0,
+        "rate": null
+      },
+      "errors": 0,
+      "latency_p50_s": 6.21,
+      "latency_p95_s": 25.5,
+      "latency_mean_s": 8.93
+    }
+  },
+  "retrieval": [
+    {
+      "id": "B01",
+      "expected_doc": "fifa_football_agent_regulations",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "wiki_sports_agent"
+      ]
+    },
+    {
+      "id": "D01",
+      "expected_doc": "fifa_rstp_2025",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "fifa_rstp_2025",
+        "fifa_rstp_2025",
+        "wiki_transfer_association_football",
+        "uefa_clfs_2026",
+        "fifa_rstp_2025"
+      ]
+    },
+    {
+      "id": "D02",
+      "expected_doc": "fifa_rstp_2025",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "fifa_rstp_2025",
+        "wiki_transfer_window",
+        "fifa_rstp_2025",
+        "fifa_rstp_2025",
+        "wiki_transfer_window"
+      ]
+    },
+    {
+      "id": "D03",
+      "expected_doc": "fifa_rstp_2025",
+      "doc_hit": true,
+      "doc_rank": 3,
+      "passage_hit": true,
+      "top_docs": [
+        "wiki_transfer_association_football",
+        "wiki_transfer_association_football",
+        "fifa_rstp_2025",
+        "fifa_rstp_2025",
+        "fifa_rstp_2025"
+      ]
+    },
+    {
+      "id": "D04",
+      "expected_doc": "wiki_bosman_ruling",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "wiki_bosman_ruling",
+        "wiki_bosman_ruling",
+        "wiki_bosman_ruling",
+        "wiki_bosman_ruling",
+        "wiki_transfer_association_football"
+      ]
+    },
+    {
+      "id": "D05",
+      "expected_doc": "wiki_homegrown_player_rule_uefa",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "wiki_homegrown_player_rule_uefa",
+        "wiki_homegrown_player_rule_uefa",
+        "wiki_homegrown_player_rule_england",
+        "wiki_homegrown_player_rule_uefa",
+        "wiki_serie_a"
+      ]
+    },
+    {
+      "id": "D06",
+      "expected_doc": "fifa_football_agent_regulations",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations",
+        "fifa_football_agent_regulations"
+      ]
+    },
+    {
+      "id": "D07",
+      "expected_doc": "uefa_clfs_2026",
+      "doc_hit": true,
+      "doc_rank": 1,
+      "passage_hit": true,
+      "top_docs": [
+        "uefa_clfs_2026",
+        "uefa_clfs_2026",
+        "uefa_clfs_2026",
+        "uefa_clfs_2026",
+        "uefa_clfs_2026"
+      ]
+    }
+  ],
+  "generated_at": "2026-12-10T19:51:38+00:00",
+  "dry_run": false,
+  "questions": [
+    {
+      "id": "G01",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 30.65,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G02",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 20.73,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G03",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 6.23,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G04",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 27.04,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G05",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 12.23,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G06",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 31.4,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "G07",
+      "category": "graph",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 11.68,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "B01",
+      "category": "both",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 32.88,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "both",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D01",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 12.088,
+      "missing_facts": [
+        "three",
+        "two",
+        "official matches|official match"
+      ],
+      "missing_citations": [
+        "Doc:fifa_rstp_2025"
+      ],
+      "forbidden_facts": [],
+      "route": null,
+      "error": "ValidationError: 3 validation errors for AgentDraft\nclaims.0.text\n  Field required [type=missing, input_value={'claim': 'A player may b...a_rstp_2025#article-5']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.1.text\n  Field required [type=missing, input_value={'claim': 'During that pe...a_rstp_2025#article-5']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.2.text\n  Field required [type=missing, input_value={'claim': 'An exception a...a_rstp_2025#article-5']}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing",
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D02",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 12.15,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D03",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 9.1,
+      "missing_facts": [
+        "three|num:3"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D04",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 11.38,
+      "missing_facts": [
+        "1995"
+      ],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D05",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": false,
+      "refusal_correct": false,
+      "latency_s": 14.969,
+      "missing_facts": [
+        "num:25",
+        "num:8",
+        "num:4",
+        "num:15",
+        "num:21"
+      ],
+      "missing_citations": [
+        "Doc:wiki_homegrown_player_rule_uefa"
+      ],
+      "forbidden_facts": [],
+      "route": null,
+      "error": "ValidationError: 7 validation errors for AgentDraft\nclaims.0.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e... the 2008‑09 season.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.1.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...maximum of 25 players.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.2.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...eir List\\u202fA squad.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.3.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...’s own youth system.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.4.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...in a UEFA squad at 17.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.5.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...etween ages 15 and 21.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nclaims.6.text\n  Field required [type=missing, input_value={'nature': 'verified', 'e...in two league systems.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing",
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D06",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 18.26,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "D07",
+      "category": "documents",
+      "answerable": true,
+      "refused": false,
+      "answer_correct": true,
+      "citations_correct": true,
+      "refusal_correct": true,
+      "latency_s": 12.99,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "documents",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N01",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 0.0,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N02",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 8.73,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N03",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": false,
+      "answer_correct": false,
+      "citations_correct": null,
+      "refusal_correct": false,
+      "latency_s": 29.69,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "graph",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N04",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 0.0,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    },
+    {
+      "id": "N05",
+      "category": "no_answer",
+      "answerable": false,
+      "refused": true,
+      "answer_correct": true,
+      "citations_correct": null,
+      "refusal_correct": true,
+      "latency_s": 6.21,
+      "missing_facts": [],
+      "missing_citations": [],
+      "forbidden_facts": [],
+      "route": "none",
+      "error": null,
+      "judge_correct": null,
+      "judge_reason": null
+    }
+  ]
+}

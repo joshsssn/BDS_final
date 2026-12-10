@@ -262,3 +262,30 @@ def test_model_card_uses_logs_and_metrics(trained, headlines_dir):
     assert "## Results on the held-out test split" in card and "## Limitations" in card
     for label in data.LABELS:
         assert f"`{label}`" in card
+
+
+# --------------------------------------------------------------------------- cross-validation
+def test_cross_validate_holds_out_every_headline_once(tmp_path, tiny_base):
+    from classifier import cross_validate  # pylint: disable=import-outside-toplevel
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    _write(data_dir / "labelled.csv", _rows(5))
+    cv_dir, results = tmp_path / "cv", tmp_path / "results"
+    out = cross_validate.cross_validate(
+        data_dir=str(data_dir), results_dir=results, n_folds=3, cv_dir=cv_dir,
+        zeroshot_fn=lambda texts: ["not_transfer"] * len(texts),
+        llm_fn=lambda texts: (["rumour"] * len(texts), {"requested": 0, "calls_batches": 0, "fallbacks": 0}),
+        base_model=str(tiny_base), epochs=1, batch_size=8, fp16=False,
+    )
+    assert out["n"] == 20 and sum(out["fold_sizes"]) == 20 and len(out["fold_sizes"]) == 3
+    assert set(out["systems"]) == {"finetuned", "zeroshot", "llm"}
+    for system in out["systems"].values():
+        assert len(system["folds"]) == 3
+        assert sum(sum(row) for row in system["pooled"]["confusion_matrix"]["matrix"]) == 20
+        assert set(system["summary"]["per_class_f1"]) == set(data.LABELS)
+    assert out["systems"]["llm"]["pooled"]["accuracy"] == 0.25  # always "rumour", 5 of 20
+    assert not cv_dir.exists()  # fold models deleted
+    with (results / "cv_predictions.csv").open(encoding="utf-8") as handle:
+        assert all(row["finetuned"] in data.LABELS for row in csv.DictReader(handle))
+    assert (results / "cv_metrics.json").exists() and "±" in (results / "cv_README.md").read_text(encoding="utf-8")

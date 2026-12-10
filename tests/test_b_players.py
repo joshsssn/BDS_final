@@ -1,4 +1,4 @@
-"""PlayerService on the mini graph (expected answers in tests/fixtures/README.md). Owner: B."""
+"""PlayerService on the mini graph (expected answers in tests/fixtures/README.md)."""
 
 from datetime import date
 
@@ -92,7 +92,7 @@ def test_search_left_backs_by_age(service, max_age):
 def test_search_left_backs_matches_readme_on_reference_day(service):
     # README: under 23 on 2026-10-19 are 5 and 14, max_age=23 adds 1. Only meaningful on that exact day.
     if date.today() != date(2026, 10, 19):
-        pytest.skip("réponse du README datée du 2026-10-19")
+        pytest.skip("README answer dated 2026-10-19")
     assert set(ids(service.search(PlayerSearch(sub_position="Left-Back", max_age=22)))) == {5, 14}
     assert set(ids(service.search(PlayerSearch(sub_position="Left-Back", max_age=23)))) == {1, 5, 14}
 

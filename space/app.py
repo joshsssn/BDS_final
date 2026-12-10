@@ -35,7 +35,7 @@ AskFn = Callable[[str], dict[str, Any]]
 ClassifyFn = Callable[[list[str]], list[dict[str, Any]]]
 
 MIN_QUESTION_CHARS = 3
-MAX_QUESTION_CHARS = 500  # same bound as the API (`AgentQuestion`)
+MAX_QUESTION_CHARS = 500  # longest question accepted
 MAX_HEADLINE_CHARS = 300
 COOLDOWN_S = float(os.getenv("SPACE_COOLDOWN_S", "20"))
 DAILY_QUESTION_CAP = int(os.getenv("SPACE_DAILY_QUESTION_CAP", "300"))

@@ -261,3 +261,20 @@ def test_real_index_answers_the_proposal_question():
     assert hits[0]["chunk_id"].startswith("fifa_rstp_2025#article-5")
     assert "maximum of three clubs" in hits[0]["text"] and is_relevant(hits)
     assert not is_relevant(retriever.search("How do I bake sourdough bread?", k=3))
+
+
+def test_best_hits_bring_the_next_and_previous_parts_of_their_section():
+    chunks = [
+        {"chunk_id": f"regs#article-{n}{suffix}", "doc_id": "regs", "title": "Regs", "section": f"Article {n}",
+         "text": f"text {n}{suffix}", "source_url": ""}
+        for n, suffix in [(1, ""), (2, ""), (2, "-part2"), (2, "-part3"), (3, "")]
+    ]
+    retriever = Retriever(chunks=chunks, vectors=np.zeros((5, 4), dtype=np.float32), model="none")
+    hit = {**chunks[2], "citation": "Doc:regs#article-2-part2", "score": 0.9, "dense_score": 0.8}
+    weak = {**chunks[4], "citation": "Doc:regs#article-3", "score": 0.5, "dense_score": 0.5}
+    out = retriever.with_context([hit, weak])
+    assert [row["chunk_id"] for row in out] == [
+        "regs#article-2", "regs#article-2-part2", "regs#article-2-part3", "regs#article-3"
+    ]  # same section only, nothing around the weak hit, previous part before the hit
+    assert out[0]["context_of"] == out[2]["context_of"] == "regs#article-2-part2"
+    assert out[0]["dense_score"] == 0.8 and "context_of" not in out[1]

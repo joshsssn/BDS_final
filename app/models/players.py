@@ -1,4 +1,4 @@
-"""Player models. Owner: B."""
+"""Player models."""
 
 from datetime import date
 
@@ -6,15 +6,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class PlayerSearch(BaseModel):
-    """Query parameters of `GET /api/players/search`."""
+    """Filters of `PlayerService.search` (used by the `search_players` tool)."""
 
-    position: str | None = Field(None, description="Goalkeeper, Defender, Midfield ou Attack", examples=["Defender"])
-    sub_position: str | None = Field(None, description="Ex. Left-Back, Centre-Back", examples=["Left-Back"])
+    position: str | None = Field(None, description="Goalkeeper, Defender, Midfield or Attack", examples=["Defender"])
+    sub_position: str | None = Field(None, description="E.g. Left-Back, Centre-Back", examples=["Left-Back"])
     max_age: int | None = Field(None, ge=15, le=45, examples=[23])
     max_value_eur: int | None = Field(None, ge=0, examples=[15_000_000])
-    competition_id: str | None = Field(None, description="Code Transfermarkt, ex. FR1", examples=["FR1"])
+    competition_id: str | None = Field(None, description="Transfermarkt code, e.g. FR1", examples=["FR1"])
     limit: int = Field(20, ge=1, le=100)
-    cursor: str | None = Field(None, description="Valeur next_cursor de la page précédente")
+    cursor: str | None = Field(None, description="`next_cursor` of the previous page")
 
 
 class PlayerSummary(BaseModel):

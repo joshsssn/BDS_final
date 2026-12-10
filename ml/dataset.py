@@ -1,9 +1,9 @@
-"""Temporal link-prediction dataset on the club transfer network, read straight from DuckDB. Owner: C.
+"""Temporal link-prediction dataset on the club transfer network, read straight from DuckDB.
 
 A sample is a directed pair of scope clubs (seller, buyer). The question is: will a pair that never traded before
 the cut-off season trade during the target seasons?
 
-The universe is the one of the Neo4j graph, built with the ingestion code of A (`scripts/seed_data.py`):
+The universe is the one of the Neo4j graph, built with the ingestion code (`scripts/seed_data.py`):
 - scope clubs: clubs that played a league game of `SCOPE_COMPETITIONS` from `SCOPE_FROM_SEASON` on;
 - transfers: those with a scope club on at least one side, cleaned by `scripts/data_quality.py` (loans, duplicates,
   placeholders, future dates, seasons before the scope), exactly the transfers behind `SENDS_TO`.
@@ -220,9 +220,3 @@ def build_full_split(universe: Universe, split: tuple[int, tuple[int, ...]]) -> 
     frame = pair_features(feature_graph(universe, train_until), pairs, universe.countries)
     frame["label"] = [int(pair in positives) for pair in pairs]
     return frame
-
-
-def load_splits(universe: Universe | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(train, test) frames: train = graph up to 2020 and new pairs of 2021-2022, test = the official split."""
-    universe = universe or load_universe()
-    return build_split(universe, TRAIN_SPLIT), build_split(universe, TEST_SPLIT)

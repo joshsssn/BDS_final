@@ -1,6 +1,6 @@
-"""Club queries. Owner: B.
+"""Club queries.
 
-Contract: keep these method names, parameters and return types. Agent tools (D) call them directly.
+Contract: keep these method names, parameters and return types. Agent tools call them directly.
 """
 
 from datetime import date
@@ -65,5 +65,5 @@ class ClubService:
         return [EntityMatch(kind="club", **row) for row in rows]
 
     def exists(self, club_id: int) -> bool:
-        """True when a club has this id (lets the API tell an unknown club from a club with no sale)."""
+        """True when a club has this id (tells an unknown club from a club with no sale)."""
         return self.client.read(_CLUB_EXISTS, {"club_id": club_id})[0]["found"]

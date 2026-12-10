@@ -79,10 +79,13 @@ def model_card(results_dir: str | Path = RESULTS_DIR, repo_id: str = HUB_REPO) -
         "## Data",
         "",
         (
-            "Headlines (title, URL and source only, never the article text) collected from public RSS feeds "
-            "(Guardian, BBC Sport, Sky Sports and other outlets) and the GDELT DOC API. Labels: LLM pre-label, then "
-            "checked by hand. Held-out test split of 20 %; 10 % of train is held out as a validation set for "
-            "early stopping. The test split is never used for training or model selection."
+            "Headlines (title, URL and source only, never the article text) from public RSS feeds (BBC, Guardian, "
+            "Sky Sports, Daily Mail and other outlets) in December 2026, plus Internet Archive snapshots of the BBC, "
+            "Sky Sports and Daily Mail feeds during the 2023-2025 transfer windows (to find more rare-class "
+            "examples). Labels: two LLM annotators, disagreements settled by an LLM adjudicator, then 304 labels "
+            "checked by a human. Some publishers reserve text-and-data mining rights: course project, "
+            "non-commercial use only. Held-out test split of 20 %; 10 % of train is held out as a validation set "
+            "for early stopping. The test split is never used for training or model selection."
         ),
     ]
     if log:
@@ -129,7 +132,8 @@ def model_card(results_dir: str | Path = RESULTS_DIR, repo_id: str = HUB_REPO) -
         "- Headline only: the article body may contradict it (clickbait, question headlines, live blogs).",
         "- English, 2025-2026 news; club and player names drift, so accuracy will decay over time.",
         (
-            "- Small dataset (hundreds of headlines) labelled by a small team: borderline cases between `rumour` "
+            "- Small dataset (under 2,000 headlines, few `denied_collapsed`) labelled mostly by LLMs: borderline "
+            "cases between `rumour` "
             "and `confirmed` (\"set to\", \"agree terms\", \"medical\") are ambiguous even for humans."
         ),
         "- Not a fact checker: `confirmed` means the headline *reports* a done deal, not that it happened.",

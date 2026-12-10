@@ -1,1 +1,1 @@
-"""LangGraph scouting agent, its tools and its guardrails. Owner: D."""
+"""LangGraph scouting agent, its tools and its guardrails."""

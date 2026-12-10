@@ -1,15 +1,16 @@
-"""Press rumours: import, extraction and reads. Owner: D.
+"""Press rumours: import, extraction and reads.
 
 Contract: keep these method names, parameters and return types. Agent tools call `for_player` directly.
 
 Life cycle of a rumour: an article is fetched (RSS through `feedparser`, or the GDELT DOC API in JSON), the small
 LLM extracts `{player, club, quote, confidence}`, both names are resolved through the full-text indexes (a name
 that does not resolve to exactly one node is counted, never guessed), and a `Rumour {status: 'pending'}` is stored
-with its `Article`. A's `scripts/confirm_rumours.py` later turns it `confirmed`, `contradicted` or `expired`.
+with its `Article`.
 """
 
 import hashlib
 import json
+import logging
 import re
 import unicodedata
 from calendar import timegm
@@ -26,6 +27,8 @@ from app.database.neo4j import Neo4jClient
 from app.llm.client import get_chat_model, structured
 from app.models.rumours import ImportReport, ImportRequest, RumourOut
 
+logger = logging.getLogger(__name__)
+
 # Checked on 2026-10-21: the Guardian moved its transfers feed (the old /football/transfers/rss is a 404), the general
 # BBC football feed had almost no transfer news, and "transfer" + football on GDELT also matched NFL trades.
 DEFAULT_FEEDS = [
@@ -41,6 +44,10 @@ MAX_RUMOURS_PER_PLAYER = 100
 PRIOR_WEIGHT = 5
 DEFAULT_PRIOR = 0.5
 DECIDED = ["confirmed", "contradicted", "expired"]
+# Headline pre-filter (fine-tuned classifier, see `classifier/predict.py`): a headline labelled `not_transfer` with at
+# least this probability is not sent to the LLM extraction.
+NOT_TRANSFER = "not_transfer"
+DEFAULT_HEADLINE_THRESHOLD = 0.5
 
 _FOR_PLAYER = """
 MATCH (r:Rumour)-[:ABOUT]->(p:Player {player_id: $player_id})
@@ -103,7 +110,8 @@ LIMIT 1
 
 _SAVE_ARTICLE = """
 MERGE (a:Article {url: $url})
-ON CREATE SET a.source = $source, a.title = $title, a.published_at = $published_at
+ON CREATE SET a.source = $source, a.title = $title, a.published_at = $published_at,
+              a.headline_label = $headline_label, a.headline_score = $headline_score
 RETURN a.url AS url
 """
 
@@ -113,7 +121,7 @@ MATCH (a:Article {url: $url})
 MATCH (p:Player {player_id: row.player_id}), (c:Club {club_id: row.club_id})
 MERGE (r:Rumour {rumour_id: row.rumour_id})
 ON CREATE SET r.status = 'pending', r.confidence = row.confidence, r.quote = row.quote,
-              r.extracted_at = datetime()
+              r.extracted_at = datetime(), r.headline_label = $headline_label
 // A firmer article on a pending rumour raises its confidence and brings its quote (every article stays linked).
 ON MATCH SET r.quote = CASE WHEN row.confidence > r.confidence THEN row.quote ELSE r.quote END,
              r.confidence = CASE WHEN row.confidence > r.confidence THEN row.confidence ELSE r.confidence END
@@ -142,6 +150,9 @@ class RawArticle(BaseModel):
     text: str = ""
     source: str = "unknown"
     published_at: date | None = None
+    # Set by the headline pre-filter when it ran (stored on the Article and on new Rumours, null otherwise).
+    headline_label: str | None = None
+    headline_score: float | None = None
 
 
 class ExtractedRumour(BaseModel):
@@ -282,6 +293,12 @@ class RumourService:
         # Replaceable in tests (no network): feed URL -> raw articles, and the extraction model.
         self.fetcher: Callable[[str], list[RawArticle]] = fetch_feed
         self.model = None
+        # Optional headline pre-filter: `classify(texts) -> [{label, scores}]` (contract of `classifier.predict`).
+        # None (the default) sends every new article to the LLM.
+        self.headline_filter: Callable[[list[str]], list[dict[str, Any]]] | None = None
+        self.headline_threshold = DEFAULT_HEADLINE_THRESHOLD
+        # Counters of the last import: articles classified, skipped as not_transfer (= LLM calls saved).
+        self.filter_stats: dict[str, Any] = {}
 
     def for_player(self, player_id: int, status: str | None = None) -> list[RumourOut]:
         """Rumours about a player, newest first, optionally filtered by status."""
@@ -321,10 +338,19 @@ class RumourService:
         articles = self._fetch(request.feed_urls or DEFAULT_FEEDS, report)[: request.max_articles]
         report.articles_seen = len(articles)
         existing = {row["url"] for row in self.client.read(_EXISTING_URLS, {"urls": [a.url for a in articles]})}
+        fresh: list[RawArticle] = []
         for article in articles:
-            if article.url in existing:
+            if article.url not in existing:
+                existing.add(article.url)
+                fresh.append(article)
+        labels = self._classify_headlines(fresh)
+        for article in fresh:
+            label = labels.get(article.url)
+            if label and label["skip"]:
+                # Not stored either, so a later import without the filter (or with a new model) can still read it.
                 continue
-            existing.add(article.url)
+            article.headline_label = label["label"] if label else None
+            article.headline_score = label["score"] if label else None
             try:
                 extraction = self._extract(article)
             except Exception:  # pylint: disable=broad-exception-caught
@@ -336,6 +362,43 @@ class RumourService:
         return report
 
     # ---------- steps ----------
+
+    def _classify_headlines(self, articles: list[RawArticle]) -> dict[str, dict[str, Any]]:
+        """Label each headline with the classifier: url -> {label, score, skip}. Empty when there is no filter.
+
+        A headline is skipped when its label is `not_transfer` with probability >= `headline_threshold`. If the
+        classifier fails, nothing is filtered (a warning is logged): the filter only saves LLM calls, it must never
+        block the import.
+        """
+        self.filter_stats = {"enabled": self.headline_filter is not None, "classified": 0, "skipped": 0,
+                             "llm_calls_saved": 0, "labels": {}}
+        classify = self.headline_filter
+        if classify is None or not articles:
+            return {}
+        try:
+            headlines = [article.title or article.text[:300] for article in articles]
+            results = classify(headlines)  # pylint: disable=not-callable  # None is ruled out above
+            if len(results) != len(articles):
+                raise ValueError(f"{len(results)} predictions for {len(articles)} headlines")
+            labels: dict[str, dict[str, Any]] = {}
+            for article, result in zip(articles, results):  # a malformed prediction also falls back below
+                label = str(result.get("label"))
+                score = float((result.get("scores") or {}).get(label, 0.0))
+                skip = label == NOT_TRANSFER and score >= self.headline_threshold
+                labels[article.url] = {"label": label, "score": round(score, 4), "skip": skip}
+        except Exception as error:  # pylint: disable=broad-exception-caught
+            logger.warning(f"Headline classifier failed ({error}): no filtering for this import.")
+            self.filter_stats.update(enabled=False, error=str(error))
+            return {}
+        for entry in labels.values():
+            self.filter_stats["labels"][entry["label"]] = self.filter_stats["labels"].get(entry["label"], 0) + 1
+        skipped = sum(entry["skip"] for entry in labels.values())
+        self.filter_stats.update(classified=len(labels), skipped=skipped, llm_calls_saved=skipped)
+        logger.info(
+            f"Headline filter: {len(labels)} new headlines classified, {skipped} not_transfer skipped "
+            f"({skipped} LLM calls saved), {len(labels) - skipped} sent to extraction."
+        )
+        return labels
 
     def _fetch(self, feed_urls: list[str], report: ImportReport) -> list[RawArticle]:
         """Every article of every feed, without duplicate URLs; a failing feed is counted and skipped."""
@@ -389,10 +452,12 @@ class RumourService:
                 rows[rumour_id] = {"rumour_id": rumour_id, "player_id": player_id, "club_id": club_id,
                                    "confidence": rumour.confidence, "quote": rumour.quote}
         params = {"url": article.url, "source": article.source, "title": article.title,
-                  "published_at": article.published_at}
+                  "published_at": article.published_at, "headline_label": article.headline_label,
+                  "headline_score": article.headline_score}
         self.client.write(_SAVE_ARTICLE, params)
         if rows:
-            self.client.write(_SAVE_RUMOURS, {"url": article.url, "rows": list(rows.values())})
+            self.client.write(_SAVE_RUMOURS, {"url": article.url, "rows": list(rows.values()),
+                                              "headline_label": article.headline_label})
         return created
 
 

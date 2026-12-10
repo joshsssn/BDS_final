@@ -1,6 +1,6 @@
 """Application settings, read from environment variables and `.env`.
 
-Owner: B. Every variable is listed in `.env.example`; add new ones there too.
+Every variable is listed in `.env.example`; add new ones there too.
 """
 
 from functools import lru_cache
@@ -18,8 +18,6 @@ class Settings(BaseSettings):
     neo4j_password: str = "change-me-please"
     neo4j_database: str = "neo4j"
     neo4j_query_timeout_s: float = 10.0
-
-    api_key: str = ""
 
     llm_provider: str = "fake"
     llm_model_small: str = "claude-haiku-5-5"

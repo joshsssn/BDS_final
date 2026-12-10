@@ -10,6 +10,10 @@ Ranking: `score = DENSE_WEIGHT * cosine + (1 - DENSE_WEIGHT) * bm25 / max_bm25`.
 ("three clubs in one season" -> "a maximum of three clubs during one season"); BM25 rescues exact terms the small
 embedding model blurs (article numbers, "TPO", "Webster"). Relevance for refusals is judged on the cosine of the best
 hit (`is_relevant`), which, unlike the fused score, does not depend on the other hits of the query.
+
+Context expansion (`with_context`, used by the agent): a long article is split into parts of ~280 words, and a rule
+often runs across the cut (a list of limits can end one part and its last item open the next).
+The best hits therefore bring along the neighbouring parts of the same section, marked `context_of`.
 """
 
 import json
@@ -34,6 +38,11 @@ DENSE_WEIGHT = 0.75
 # the corpus does not answer can still score 0.70 (e.g. "Who won the 2018 World Cup?"): the writer and the
 # verifier handle those, this threshold only stops the agent from citing passages about another subject.
 DEFAULT_MIN_SCORE = 0.62
+# Context expansion: neighbouring parts are added for the best `CONTEXT_HITS` hits, at most `CONTEXT_EXTRA` in all.
+CONTEXT_HITS = 3
+CONTEXT_EXTRA = 4
+# ...and only for hits whose cosine is within this margin of the best one (a weak hit brings no context).
+CONTEXT_MARGIN = 0.05
 # Dense candidates re-ranked with BM25 (the whole index is small, this only bounds the work per query).
 CANDIDATES = 50
 
@@ -153,6 +162,45 @@ class Retriever:
         return results
 
 
+    def with_context(  # pylint: disable=too-many-locals
+        self, hits: list[dict[str, Any]], top: int = CONTEXT_HITS, extra: int = CONTEXT_EXTRA,
+        margin: float = CONTEXT_MARGIN,
+    ) -> list[dict[str, Any]]:
+        """`hits` with the previous and next parts of the same section around each of the `top` best ones whose
+        cosine is within `margin` of the best (at most `extra` parts added, none already present). An added part
+        keeps its hit's scores (it is read as that hit's continuation, not ranked on its own) and carries
+        `context_of` (the chunk id of that hit)."""
+        rows = {chunk["chunk_id"]: row for row, chunk in enumerate(self.chunks)}
+        present = {hit["chunk_id"] for hit in hits}
+        best = max((float(hit.get("dense_score", hit.get("score", 0.0))) for hit in hits), default=0.0)
+        out: list[dict[str, Any]] = []
+        added = 0
+        for rank, hit in enumerate(hits):
+            row = rows.get(hit["chunk_id"])
+            close = float(hit.get("dense_score", hit.get("score", 0.0))) >= best - margin
+            before: list[dict[str, Any]] = []
+            after: list[dict[str, Any]] = []
+            if rank < top and row is not None and close:
+                for neighbour, side in ((row - 1, before), (row + 1, after)):
+                    if added >= extra or not 0 <= neighbour < len(self.chunks):
+                        continue
+                    chunk = self.chunks[neighbour]
+                    same_section = chunk["doc_id"] == hit["doc_id"] and chunk["section"] == hit["section"]
+                    if not same_section or chunk["chunk_id"] in present:
+                        continue
+                    present.add(chunk["chunk_id"])
+                    added += 1
+                    side.append({
+                        **{key: hit[key] for key in ("score", "dense_score", "bm25_score") if key in hit},
+                        "chunk_id": chunk["chunk_id"], "doc_id": chunk["doc_id"], "title": chunk["title"],
+                        "section": chunk["section"], "text": chunk["text"],
+                        "source_url": chunk.get("source_url", ""), "citation": citation_id(chunk["chunk_id"]),
+                        "context_of": hit["chunk_id"],
+                    })
+            out += before + [hit] + after
+        return out
+
+
 _LOCK = threading.Lock()
 _STATE: dict[str, Retriever | None] = {"retriever": None}
 
@@ -173,12 +221,6 @@ def get_retriever() -> Retriever:
         if _STATE["retriever"] is None:
             _STATE["retriever"] = Retriever.load(default_index_dir())
         return _STATE["retriever"]
-
-
-def set_retriever(retriever: Retriever | None) -> None:
-    """Replace the process-wide retriever (tests, or after a rebuild of the index)."""
-    with _LOCK:
-        _STATE["retriever"] = retriever
 
 
 def search(query: str, k: int = 5) -> list[dict[str, Any]]:

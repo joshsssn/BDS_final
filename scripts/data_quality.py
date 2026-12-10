@@ -1,4 +1,4 @@
-"""Data-quality rules applied to transfers before they reach Neo4j. Owner: A.
+"""Data-quality rules applied to transfers before they reach Neo4j.
 
 Pure functions on the rows shaped by `scripts/seed_data.py` (no database), in this order:
 

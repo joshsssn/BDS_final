@@ -1,4 +1,4 @@
-"""Tests of the rumour service and of the article import (fake feeds, fake LLM, no network). Owner: D."""
+"""Tests of the rumour service and of the article import (fake feeds, fake LLM, no network)."""
 
 from datetime import date
 
@@ -222,14 +222,6 @@ def test_for_player_on_the_mini_graph(neo4j_db):
     assert pending.quote.startswith("Wexley Athletic")
     assert [r.rumour_id for r in service.for_player(3, "confirmed")] == ["r2"]
     assert service.for_player(3, "pending") == [] and service.for_player(1) == []
-
-
-@pytest.mark.neo4j
-def test_rumours_endpoint(api):
-    response = api.get("/api/players/5/rumours")
-    assert response.status_code == 200
-    assert [row["rumour_id"] for row in response.json()] == ["r1"]
-    assert api.get("/api/players/5/rumours", params={"status": "confirmed"}).json() == []
 
 
 def test_script_parses_arguments():

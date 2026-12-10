@@ -1,6 +1,6 @@
-"""Load transfermarkt-datasets (DuckDB) into Neo4j. Owner: A.
+"""Load transfermarkt-datasets (DuckDB) into Neo4j.
 
-Run with `python -m scripts.seed_data` (or `make seed`, or the `ingest` Docker service).
+Run with `python -m scripts.seed_data` (or `make seed`; `python -m scripts.start_demo` runs it on an empty graph).
 Must be idempotent: running it twice gives the same graph (MERGE on unique keys).
 
 Scope (`SCOPE_COMPETITIONS`, `SCOPE_FROM_SEASON`):
@@ -42,7 +42,7 @@ from scripts.data_quality import PSEUDO_CLUBS, CleanTransfers, clean_transfers, 
 ROOT = Path(__file__).resolve().parents[1]
 CONSTRAINTS = ROOT / "scripts" / "constraints.cypher"
 BATCH_SIZE = 5000
-# One batch of 5,000 MERGE can exceed the 10 s API timeout on a cold database: the ingestion gets its own limit.
+# One batch of 5,000 MERGE can exceed the 10 s read timeout on a cold database: the ingestion gets its own limit.
 INGEST_TIMEOUT_S = 600.0
 POSITIONS = {"Goalkeeper", "Defender", "Midfield", "Attack"}
 

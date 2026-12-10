@@ -1,6 +1,6 @@
-"""Player queries. Owner: B.
+"""Player queries.
 
-Contract: keep these method names, parameters and return types. Agent tools (D) call them directly.
+Contract: keep these method names, parameters and return types. Agent tools call them directly.
 """
 
 import base64
@@ -112,7 +112,7 @@ _WORD = re.compile(r"\w+")
 
 
 class InvalidCursorError(ValueError):
-    """The `cursor` given to `search` was not produced by `search` (the API answers 422)."""
+    """The `cursor` given to `search` was not produced by `search`."""
 
 
 def encode_cursor(value_key: int, player_id: int) -> str:
@@ -128,9 +128,9 @@ def decode_cursor(cursor: str) -> tuple[int, int]:
         data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
         value_key, player_id = data["v"], data["id"]
     except (binascii.Error, ValueError, KeyError, TypeError) as exc:
-        raise InvalidCursorError("Curseur de pagination invalide") from exc
+        raise InvalidCursorError("Invalid pagination cursor") from exc
     if not all(isinstance(item, int) and not isinstance(item, bool) for item in (value_key, player_id)):
-        raise InvalidCursorError("Curseur de pagination invalide")
+        raise InvalidCursorError("Invalid pagination cursor")
     return value_key, player_id
 
 
@@ -204,7 +204,7 @@ class PlayerService:
     def teammate_path(self, from_id: int, to_id: int, max_hops: int = 6) -> TeammatePath | None:
         """Shortest `PLAYED_WITH` chain between two players, None if none within `max_hops` (≤ 6)."""
         if isinstance(max_hops, bool) or not isinstance(max_hops, int) or not 1 <= max_hops <= MAX_HOPS:
-            raise ValueError(f"max_hops doit être un entier de 1 à {MAX_HOPS}")
+            raise ValueError(f"max_hops must be an integer from 1 to {MAX_HOPS}")
         if from_id == to_id:  # shortestPath refuses identical ends, which are simply 0 hops apart
             player = self.get(from_id)
             if player is None:

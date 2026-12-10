@@ -44,6 +44,8 @@ Usage
     python -m classifier.collect_headlines --no-rss     # GDELT + cached RSS snapshots
     python -m classifier.collect_headlines --refresh    # ignore GDELT cache
     python -m classifier.collect_headlines --max-rows 0 # no cap on output size
+    python -m classifier.collect_headlines --targeted   # APPEND oversampled transfer
+                                                        # stories (archived RSS, 2023-25)
 """
 
 from __future__ import annotations
@@ -163,15 +165,6 @@ RSS_FEEDS: list[tuple[str, str]] = (
 # which is where most completed and collapsed deals are.
 PAGED_FEEDS: list[tuple[str, str, range]] = [
     ("caughtoffside", "https://www.caughtoffside.com/feed/?paged={page}", range(2, 601, 4)),
-]
-
-FOOTBALL_DOMAINS = [
-    "theguardian.com", "bbc.co.uk", "skysports.com", "espn.com", "goal.com",
-    "independent.co.uk", "mirror.co.uk", "dailymail.co.uk", "talksport.com",
-    "football365.com", "90min.com", "teamtalk.com", "football.london",
-    "manchestereveningnews.co.uk", "liverpoolecho.co.uk", "standard.co.uk",
-    "telegraph.co.uk", "thesun.co.uk", "dailystar.co.uk", "express.co.uk",
-    "fourfourtwo.com", "si.com", "cbssports.com", "nbcsports.com",
 ]
 
 
@@ -526,6 +519,258 @@ def clean_rows(rows: list[dict]) -> list[dict]:
     return kept
 
 
+# --------------------------------------------------------------------------- #
+# Targeted mode (--targeted): archived RSS from past transfer windows
+# --------------------------------------------------------------------------- #
+# The RSS/GDELT pool is collected in December, outside any transfer window, so
+# it is mostly match news: the rare classes (confirmed, denied_collapsed) end up
+# with only a dozen examples each. Targeted mode deliberately OVERSAMPLES
+# transfer stories: it reads Internet Archive (Wayback Machine) snapshots of
+# football RSS feeds taken during the 2023-2025 transfer windows (June-September
+# and January) and keeps only headlines matching a cue for one of three buckets
+# (likely confirmed / likely denied_collapsed / likely rumour), up to a quota
+# per bucket. The bucket is a collection aid, NOT a label: every row is
+# labelled afterwards like any other. Because the class mix of these rows is
+# engineered, they must not be used to estimate the natural class distribution
+# of transfer news (``source`` ends in ``_archive`` to tell them apart).
+# New rows are APPENDED to raw.csv with ids continuing after the last one, so
+# existing labels (joined on id/url) stay valid.
+#
+# Note: the Guardian Open Platform public "test" key now answers 401, and
+# theguardian.com's robots.txt forbids reuse for machine-learning purposes, so
+# Guardian pages are not used here.
+WAYBACK_CDX = "https://web.archive.org/cdx/search/cdx"
+WAYBACK_DELAY = 1.0                  # polite: <= 1 request per second
+ARCHIVE_CACHE_DIR = OUT_DIR / "cache" / "wayback"
+ARCHIVE_FEEDS = [
+    ("bbc_archive", "feeds.bbci.co.uk/sport/football/rss.xml"),
+    ("bbc_archive", "feeds.bbci.co.uk/sport/football/premier-league/rss.xml"),
+    ("skysports_archive", "www.skysports.com/rss/12040"),
+    ("dailymail_archive", "www.dailymail.co.uk/sport/football/index.rss"),
+]
+TARGETED_FROM, TARGETED_TO = "20230601", "20250930"
+WINDOW_MONTHS = {"01", "02", "06", "07", "08", "09"}
+TARGETED_BUCKETS: dict[str, dict] = {
+    "confirmed": {
+        "target": 220,
+        "cue": r"\b(complete[sd]?|signs?|signed|joins?|joined|seal(s|ed)?|unveil(s|ed)?|"
+               r"agree(s|d)? to join|land(s|ed)?|snap(s|ped)? up|capture[sd]?|re-?sign(s|ed)?|"
+               r"move to|loan move|permanent deal|new contract|extends?)\b",
+    },
+    "denied_collapsed": {
+        "target": 200,
+        "cue": r"\b(collaps\w*|breaks? down|broke down|off\b|pull(s|ed)? out|reject\w*|den(y|ies|ied)|"
+               r"u-turn|fail(s|ed)? medical|turn(s|ed)? down|snub\w*|rule[sd]? out|"
+               r"not for sale|walk(s|ed)? away|block(s|ed)?|abandon\w*|scupper\w*|"
+               r"won't|will not|refuse[sd]?|knock(s|ed)? back|rebuff\w*|stay(s|ing)? at|"
+               r"to stay|commits? future|no intention|not leaving|not be sold|dismiss(es|ed)? talk)",
+    },
+    "rumour": {
+        "target": 180,
+        "cue": r"\b(talks|close to|closing in|agree(s|d)? fee|bid|target\w*|interest(ed)?|eye(s|ing)?|"
+               r"weigh\w*|set to|consider\w*|track\w*|enquir\w*|linked|want(s|ed)?|approach\w*|"
+               r"offer\w*|move for|pursu\w*|chase|keen|in line|gossip)\b",
+    },
+}
+# live blogs, round-ups and other multi-story pages are not single headlines
+TARGETED_EXCLUDE = re.compile(
+    r"as it happened|\blive\b|rumour mill|transfer news|deadline day|roundup|round-up|"
+    r"talking points|quiz|podcast|ins and outs|every deal|all the deals|ranked|"
+    r"\bwomen'?s\b|\bwsl\b",
+    re.IGNORECASE,
+)
+
+
+def _archive_get(session: requests.Session, url: str, params: dict | None = None) -> str:
+    ARCHIVE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha1((url + json.dumps(params or {}, sort_keys=True)).encode()).hexdigest()[:16]
+    path = ARCHIVE_CACHE_DIR / f"{key}.txt"
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    time.sleep(WAYBACK_DELAY)
+    for attempt in range(3):
+        try:
+            resp = session.get(url, params=params, timeout=40)
+            if resp.status_code == 429:
+                time.sleep(10 * (attempt + 1))
+                continue
+            resp.raise_for_status()
+            path.write_text(resp.text, encoding="utf-8")
+            return resp.text
+        except requests.RequestException as exc:
+            print(f"  ! wayback {url[:80]}: {exc}")
+            time.sleep(3)
+    return ""
+
+
+def _archive_snapshots(session: requests.Session, feed: str, per_month: int) -> list[str]:
+    text = _archive_get(session, WAYBACK_CDX, {
+        "url": feed, "from": TARGETED_FROM, "to": TARGETED_TO, "output": "json",
+        "filter": "statuscode:200", "collapse": "timestamp:8"})
+    try:
+        rows = json.loads(text)[1:] if text else []
+    except ValueError:
+        return []
+    by_month: dict[str, list[str]] = {}
+    for row in rows:
+        ts = row[1]
+        if ts[4:6] in WINDOW_MONTHS:
+            by_month.setdefault(ts[:6], []).append(ts)
+    picked: list[str] = []
+    for stamps in by_month.values():   # spread evenly over each window month
+        step = max(1, len(stamps) // per_month)
+        picked += stamps[::step][:per_month]
+    return picked
+
+
+def fetch_archive_targeted(session: requests.Session, existing: list[dict],
+                           per_month: int = 6, max_snapshots: int = 400) -> list[dict]:
+    """Fill the ``TARGETED_BUCKETS`` quotas from archived transfer-window feeds.
+
+    A headline goes to the first bucket whose cue matches (denied_collapsed is
+    tested first, then confirmed, then rumour: "deal collapses" must not count
+    as a signing). Live blogs/round-ups, headlines under 4 words, non-football
+    items and anything already in ``existing`` (normalised text or URL) are
+    skipped.
+    """
+    keys = {dedup_key(r["headline"]) for r in existing}
+    urls = {r["url"].split("?")[0] for r in existing}
+    order = ["denied_collapsed", "confirmed", "rumour"]
+    cues = {b: re.compile(TARGETED_BUCKETS[b]["cue"], re.IGNORECASE) for b in order}
+    got = {b: [] for b in order}
+    rng = random.Random(SEED)
+    jobs = [(src, feed, ts) for src, feed in ARCHIVE_FEEDS
+            for ts in _archive_snapshots(session, feed, per_month)]
+    rng.shuffle(jobs)
+    for n, (source, feed, ts) in enumerate(jobs[:max_snapshots], 1):
+        if all(len(got[b]) >= TARGETED_BUCKETS[b]["target"] for b in order):
+            break
+        xml = _archive_get(session, f"https://web.archive.org/web/{ts}id_/https://{feed}")
+        for entry in feedparser.parse(xml).entries:
+            head = clean_headline(entry.get("title", ""))
+            url = (entry.get("link") or "").split("?")[0]
+            if not url or len(head.split()) < 4 or TARGETED_EXCLUDE.search(head):
+                continue
+            if not looks_english(head) or not is_football(head, source):
+                continue
+            k = dedup_key(head)
+            if k in keys or url in urls:
+                continue
+            bucket = next((b for b in order if cues[b].search(head)), None)
+            if bucket is None or len(got[bucket]) >= TARGETED_BUCKETS[bucket]["target"]:
+                continue
+            keys.add(k)
+            urls.add(url)
+            got[bucket].append({"headline": head, "url": url, "source": source,
+                                "published": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}",
+                                "_bucket": bucket})
+        if n % 20 == 0:
+            print(f"  {n} snapshots: " + ", ".join(f"{b}={len(got[b])}" for b in order))
+    for b in order:
+        print(f"  {b:17s} {len(got[b])}/{TARGETED_BUCKETS[b]['target']}")
+    picked = [row for b in order for row in got[b]]
+    rng.shuffle(picked)
+    return picked
+
+
+# --denied-focus: only the rare "denied_collapsed" class, with STRICT cues
+# (a collapse / rejection / denial / player staying), from more feeds and more
+# snapshot dates. Same rules otherwise (dedupe vs raw.csv, live blogs out).
+DENIED_FEEDS = ARCHIVE_FEEDS + [
+    ("skysports_archive", "www.skysports.com/rss/11095"),
+    ("skysports_archive", "www.skysports.com/rss/12691"),
+    ("dailymail_archive", "www.dailymail.co.uk/sport/transfernews/index.rss"),
+    ("bbc_archive", "feeds.bbci.co.uk/sport/football/gossip/rss.xml"),
+]
+DENIED_STRICT_CUE = re.compile(
+    r"\b(collaps\w*|breaks? down|broke(n)? down|talks (are )?off|deal (is )?off|move (is )?off|"
+    r"transfer (is )?off|pull(s|ed|ing)? out|walk(s|ed|ing)? away|reject\w*|turn(s|ed|ing)? down|"
+    r"snub\w*|u-turn|block(s|ed|ing)?|fail(s|ed)? (a |his )?medical|stay(s|ing)? at|"
+    r"not for sale|no intention of leaving|hijack\w*)\b",
+    re.IGNORECASE,
+)
+DENIED_DENY_CUE = re.compile(r"\bden(y|ies|ied|ying)\b", re.IGNORECASE)
+DENIED_CONTEXT = re.compile(r"\b(transfer|move|bid|deal|talks|interest|offer|exit|switch)\b",
+                            re.IGNORECASE)
+
+
+def is_strict_denied(head: str) -> bool:
+    if DENIED_STRICT_CUE.search(head):
+        return True
+    return bool(DENIED_DENY_CUE.search(head) and DENIED_CONTEXT.search(head))
+
+
+def fetch_archive_denied(session: requests.Session, existing: list[dict], target: int = 250,
+                         per_month: int = 12, budget_s: float = 420.0) -> list[dict]:
+    """Collect up to ``target`` new headlines matching the strict denied cues.
+
+    Cached snapshots are read first (free), then new ones are fetched at
+    <= 1 req/s until the target or the time budget is reached.
+    """
+    keys = {dedup_key(r["headline"]) for r in existing}
+    urls = {r["url"].split("?")[0] for r in existing}
+    got: list[dict] = []
+    rng = random.Random(SEED)
+    jobs = [(src, feed, ts) for src, feed in DENIED_FEEDS
+            for ts in _archive_snapshots(session, feed, per_month)]
+    rng.shuffle(jobs)
+
+    def cached(feed: str, ts: str) -> bool:
+        url = f"https://web.archive.org/web/{ts}id_/https://{feed}"
+        key = hashlib.sha1((url + json.dumps({}, sort_keys=True)).encode()).hexdigest()[:16]
+        return (ARCHIVE_CACHE_DIR / f"{key}.txt").exists()
+
+    jobs.sort(key=lambda j: not cached(j[1], j[2]))   # cached snapshots first
+    start = time.time()
+    for n, (source, feed, ts) in enumerate(jobs, 1):
+        if len(got) >= target or time.time() - start > budget_s:
+            break
+        xml = _archive_get(session, f"https://web.archive.org/web/{ts}id_/https://{feed}")
+        for entry in feedparser.parse(xml).entries:
+            head = clean_headline(entry.get("title", ""))
+            url = (entry.get("link") or "").split("?")[0]
+            if not url or "/live/" in url or len(head.split()) < 4 or TARGETED_EXCLUDE.search(head):
+                continue
+            if not looks_english(head) or not is_football(head, source):
+                continue
+            if not is_strict_denied(head):
+                continue
+            k = dedup_key(head)
+            if k in keys or url in urls:
+                continue
+            keys.add(k)
+            urls.add(url)
+            got.append({"headline": head, "url": url, "source": source,
+                        "published": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"})
+            if len(got) >= target:
+                break
+        if n % 20 == 0:
+            print(f"  {n} snapshots: denied={len(got)} ({time.time() - start:.0f}s)", flush=True)
+    print(f"  denied_collapsed (strict) {len(got)}/{target}")
+    return got
+
+
+def append_targeted(out: Path, denied_focus: bool = False) -> int:
+    """Append targeted rows to ``out`` with ids continuing the sequence."""
+    with out.open(newline="", encoding="utf-8") as fh:
+        existing = list(csv.DictReader(fh))
+    last = max((int(r["id"][1:]) for r in existing), default=0)
+    session = requests.Session()
+    session.headers["User-Agent"] = USER_AGENT
+    print("Targeted mode: archived RSS from the 2023-2025 transfer windows ...")
+    if denied_focus:
+        new = fetch_archive_denied(session, existing)
+    else:
+        new = fetch_archive_targeted(session, existing)
+    with out.open("a", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=["id", "headline", "url", "source", "published"],
+                                extrasaction="ignore")
+        for i, row in enumerate(new, last + 1):
+            writer.writerow({"id": f"h{i:04d}", **row})
+    print(f"Appended {len(new)} rows (h{last + 1:04d}-h{last + len(new):04d}) -> {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--no-gdelt", action="store_true", help="skip the GDELT API")
@@ -537,7 +782,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="cap on output rows; headlines with confirmed/collapsed cue "
                              "words are kept first, the rest is sampled (seed 42)")
     parser.add_argument("--out", type=Path, default=OUT_CSV)
+    parser.add_argument("--targeted", action="store_true",
+                        help="APPEND headlines from archived RSS snapshots of past transfer "
+                             "windows (oversamples confirmed/collapsed/rumour stories on purpose)")
+    parser.add_argument("--denied-focus", action="store_true",
+                        help="with --targeted: only collect headlines with strict "
+                             "denied/collapsed cues (rare class), from more feeds/dates")
     args = parser.parse_args(argv)
+    if args.targeted:
+        return append_targeted(args.out, denied_focus=args.denied_focus)
 
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT

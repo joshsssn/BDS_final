@@ -1,4 +1,4 @@
-"""GDS and ML models. Owner: C."""
+"""GDS and ML models."""
 
 from typing import Literal
 
@@ -45,7 +45,7 @@ class PredictedMove(BaseModel):
 
 
 class GdsRefreshReport(BaseModel):
-    """What `POST /api/admin/gds/refresh` recomputed."""
+    """What `GdsService.refresh` recomputed."""
 
     projections: list[str]
     algorithms: list[str]

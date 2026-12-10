@@ -1,4 +1,4 @@
-"""Tools the agent may call. Owner: D.
+"""Tools the agent may call.
 
 Tools never write Cypher of their own: they call the service methods of `app/services/`.
 In tests, pass fake services with the same method names.
@@ -31,11 +31,13 @@ from app.services.players import PlayerService
 from app.services.rumours import RumourService
 
 MAX_RESULT_CHARS = 4000
-# Passages are long: a search result may use more of the planner's context than a graph result.
-MAX_DOCUMENT_RESULT_CHARS = 9000
+# Passages are long (and come with the next part of their section): a search result may use more of the
+# planner's context than a graph result.
+MAX_DOCUMENT_RESULT_CHARS = 14000
 DOCUMENT_TOOL = "search_documents"
-# Characters of each passage shown to the planner and the writer (chunks are 200-350 words, about 2,000 characters).
-MAX_PASSAGE_CHARS = 2400
+# Characters of each passage shown to the planner and the writer (chunks are 200-350 words, at most ~2,700
+# characters on the real index: a cut passage loses the end of its rule).
+MAX_PASSAGE_CHARS = 3000
 
 # `documents(query, k)` returns passages as `rag.retrieve.search` does.
 DocumentSearch = Callable[[str, int], list[dict[str, Any]]]
@@ -66,7 +68,9 @@ SCHEMA_HINT = (
     + "There is NO `id` property: use player_id, club_id, transfer_id, competition_id, rumour_id. "
     + "Always RETURN the id column of every entity you will mention (e.g. `p.player_id AS player_id`, "
     + "`c.club_id AS club_id`, `t.transfer_id AS transfer_id`): rows without ids cannot be cited as evidence. "
-    + "Compute counts and sums in the query (count(), sum()) instead of adding numbers yourself."
+    + "Compute counts and sums in the query (count(), sum()) instead of adding numbers yourself. "
+    + "For a transfer, also return who moved: `MATCH (p:Player)-[:MADE]->(t)` with `p.name`, `p.player_id`, "
+    + "and the date, season and both clubs' names and ids."
 )
 
 # Keys of fallback rows that identify a node, and the label they prove.
@@ -104,7 +108,7 @@ class ResolveArgs(BaseModel):
 
 
 class SearchArgs(BaseModel):
-    """Arguments of `search_players` (same filters as `GET /api/players/search`)."""
+    """Arguments of `search_players` (same filters as `PlayerSearch`)."""
 
     position: str | None = Field(None, description="Goalkeeper, Defender, Midfield or Attack")
     sub_position: str | None = Field(None, description="For example Left-Back, Centre-Back, Centre-Forward")
@@ -185,6 +189,34 @@ def query_nature(query: str) -> Nature:
 def passage_score(hit: dict[str, Any]) -> float:
     """Relevance of a retrieved passage: its cosine similarity when known, else its ranking score."""
     return float(hit.get("dense_score", hit.get("score", 0.0)) or 0.0)
+
+
+def rounded_scores(row: dict[str, Any], digits: int = 2) -> dict[str, Any]:
+    """A ranking row with its float scores rounded (13.964167424833352 -> 13.96): the writer copies figures as
+    they are, and a score with 15 decimals reads as noise in an answer."""
+    return {key: round(value, digits) if isinstance(value, float) else value for key, value in row.items()}
+
+
+def clamp_arguments(schema: type[BaseModel], arguments: dict[str, Any]) -> dict[str, Any]:
+    """Numeric arguments brought inside the bounds of `schema` (`limit=100` -> 50).
+
+    The planner often asks for more rows than a tool allows; failing the call spends one of the 6 tool calls on
+    a retry (the evaluation saw it), while a clamped limit returns the most a tool can give.
+    """
+    clamped = dict(arguments)
+    for name, field in schema.model_fields.items():
+        value = clamped.get(name)
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            continue
+        for bound in field.metadata:
+            low = getattr(bound, "ge", None)
+            high = getattr(bound, "le", None)
+            if low is not None and value < low:
+                value = low
+            if high is not None and value > high:
+                value = high
+        clamped[name] = value
+    return clamped
 
 
 def failure(tool: str, error: str, data: Any = None) -> ToolResult:
@@ -333,13 +365,13 @@ class ToolBox:
     def club_hubs(self, limit: int = 10) -> ToolResult:
         """Clubs by weighted PageRank, as stored by the last GDS refresh."""
         clubs = self.gds.hubs(limit=limit)
-        data = {"metric": "pagerank", "clubs": [club.model_dump() for club in clubs]}
+        data = {"metric": "pagerank", "clubs": [rounded_scores(club.model_dump()) for club in clubs]}
         return ToolResult(tool="club_hubs", evidence_ids=[f"Club:{club.club_id}" for club in clubs], data=data)
 
     def transfer_gateways(self, limit: int = 10) -> ToolResult:
         """Clubs by betweenness, as stored by the last GDS refresh."""
         clubs = self.gds.gateways(limit=limit)
-        data = {"metric": "betweenness", "clubs": [club.model_dump() for club in clubs]}
+        data = {"metric": "betweenness", "clubs": [rounded_scores(club.model_dump()) for club in clubs]}
         evidence = [f"Club:{club.club_id}" for club in clubs]
         return ToolResult(tool="transfer_gateways", evidence_ids=evidence, data=data)
 
@@ -381,6 +413,7 @@ class ToolBox:
                 "text": str(hit.get("text", ""))[:MAX_PASSAGE_CHARS],
                 "source_url": hit.get("source_url", ""),
                 "score": round(passage_score(hit), 3),
+                **({"context_of": f"Doc:{hit['context_of']}"} if hit.get("context_of") else {}),
             }
             for hit in relevant
         ]
@@ -479,7 +512,7 @@ class ToolBox:
             return failure(name, f"unknown tool {name!r}")
         method, schema, _ = spec
         try:
-            parsed = schema.model_validate(arguments or {})
+            parsed = schema.model_validate(clamp_arguments(schema, arguments or {}))
             return method(**parsed.model_dump())
         except NotImplementedError:
             return failure(name, "this service is not implemented yet")

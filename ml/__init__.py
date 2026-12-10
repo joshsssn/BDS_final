@@ -1,1 +1,1 @@
-"""Link-prediction workflow. Owner: C."""
+"""Link-prediction workflow."""

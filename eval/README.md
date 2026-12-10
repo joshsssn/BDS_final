@@ -3,8 +3,8 @@
 New for the Business Data Science course, evaluated on its own (teacher feedback): this folder holds the
 **20-question test set** promised in the proposal ("20 questions on the real data with expected answers, 5 of them
 with no answer in our data; we report correct answers, correct citations and correct refusals") and the script that
-scores the assistant on it. The older 40-question evaluation of the Graph Databases project
-(`scripts/agent_eval.py`, mini fixture graph) is kept apart and is not part of these numbers.
+scores the assistant on it. The older 40-question evaluation of the Graph Databases project (on the mini fixture
+graph) is not part of these numbers.
 
 ## Files
 
@@ -12,6 +12,11 @@ scores the assistant on it. The older 40-question evaluation of the Graph Databa
 |---|---|
 | `eval/questions.jsonl` | the test set, one JSON object per line |
 | `eval/run_eval.py` | asks the assistant, caches the answers, scores them, writes the report |
+| `eval/questions_fresh.jsonl` | the fresh held-out set of 10 questions (see below) |
+| `results/rag_eval_v1/` | v1: first run on the 20 questions |
+| `results/rag_eval_v2_before_crash_fix/`, `results/rag_eval_v2/` | v2: the 20 questions after the generic fixes, before and after the crash fix |
+| `results/rag_eval_fresh_before_crash_fix/`, `results/rag_eval_fresh/` | the fresh set, before and after the crash fix |
+| `results/rag_eval/` | default `--out` of `run_eval.py` (currently a copy of the v1 run); same files as below |
 | `results/rag_eval/answers.jsonl` | cached responses of `app.agent.service.ask` (one per question) |
 | `results/rag_eval/judgements.jsonl` | cached LLM-judge verdicts (only with `--judge`) |
 | `results/rag_eval/metrics.json` | overall and per-category metrics plus one row per question |
@@ -98,3 +103,43 @@ appear.
 
 Cost: one assistant call per question (about 20 LLM-backed runs of the agent), plus 20 judge calls with `--judge`;
 both are cached, so re-scoring is free.
+
+## Fresh held-out set (`eval/questions_fresh.jsonl`)
+
+A **fresh held-out set, written after the v1 evaluation by someone who did not see the fixes**. Its purpose is to
+check that the agent fixes made after the v1 run generalise and were not tuned to the 20 questions above (no
+overfitting to the test set). It is never used to tune the agent. It was run once after the v1 fixes
+(`results/rag_eval_fresh_before_crash_fix/`); that run, like the first v2 run, revealed a crash (malformed writer
+JSON), which we fixed generically and then re-ran both sets (`results/rag_eval_fresh/`, `results/rag_eval_v2/`). Only
+the first fresh run is fully untouched by tuning; both are reported (report §3.2). Questions that fail are reported
+as they are, not fixed one by one.
+
+Ten new questions, same schema and same scoring as `eval/questions.jsonl` (ids prefixed `F`). None is a paraphrase
+of the v1 set: they use other leagues, players, rules and question shapes.
+
+| Category | Ids | What it exercises (new compared with v1) |
+|---|---|---|
+| `graph` (4) | FG01-FG04 | filter: Eredivisie right-backs aged 20 or under (FG01); aggregation by league and season, no dedicated tool (FG02, Premier League €2.91bn in 2023-24); value history: Florian Wirtz (FG03); teammate path: Salah to Lamine Yamal, single 2-hop path via Szczesny (FG04) |
+| `documents` (3) | FD01-FD03 | FIFA RSTP solidarity mechanism, 5% from the 12th to the 23rd birthday (FD01); FIFA Football Agent Regulations on minors, six months and CPD course (FD02); UEFA CLFS acceptable deviation, €5M up to €60M (FD03) |
+| `no_answer` (3) | FN01-FN03 | before 2015: a 2012 market value, valuations start in January 2015 (FN01); outside the 7 leagues: a transfer between two Scottish clubs, never in the graph although Celtic and Rangers exist as light clubs (FN02); future: Pedri's value in June 2027, a forecast the value history makes tempting (FN03) |
+
+How the expected answers were verified (details in each item's `notes`): graph items with Cypher on the real graph
+(bolt 7690, same predicates as the agent's tools) and cross-checked in `data/transfermarkt-datasets.duckdb` (FG01
+values and clubs, FG02 exact total 2,909,390,000 over 366 transfers, FG03 18 valuations and €140M peak, FN01 and
+FN02 values outside the scope); document items by locating the passage in `data/docs/*.txt` and copying it into
+`expected_passage`; no-answer items by checking the data is absent from the graph (no valuation before 2015, 0
+transfers between two Scottish clubs, no value after 2026-06-12) and from the documents. Every reference answer,
+scored as if it were the assistant's response, gets a correct answer, citations and refusal; the retrieval-only
+check finds the expected document and passage in the top 5 for FD01-FD03. Time-dependent: FG01 is valid until
+2027-06-01 (Givairo Read turns 21); all graph figures depend on the dataset snapshot.
+
+Running it (always with its own `--out`, otherwise its answers are merged into the v1 cache and the v1 report is
+overwritten):
+
+```bash
+python -m eval.run_eval --questions eval/questions_fresh.jsonl --out results/rag_eval_fresh            # 10 assistant calls
+python -m eval.run_eval --questions eval/questions_fresh.jsonl --out results/rag_eval_fresh --score-only --retrieval
+```
+
+`--dry-run` also runs on this file, but its fake assistant only knows the v1 questions, so on the fresh set it
+refuses everything: the dry run checks the pipeline, not the scores.

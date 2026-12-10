@@ -1,0 +1,225 @@
+{
+  "split": "test",
+  "train_test_overlap": 0,
+  "n_test": 356,
+  "test_label_counts": {
+    "rumour": 59,
+    "confirmed": 20,
+    "denied_collapsed": 10,
+    "not_transfer": 267
+  },
+  "systems": {
+    "finetuned": {
+      "n": 356,
+      "accuracy": 0.9101,
+      "macro_f1": 0.7416,
+      "per_class": {
+        "rumour": {
+          "precision": 0.7222,
+          "recall": 0.8814,
+          "f1": 0.7939,
+          "support": 59
+        },
+        "confirmed": {
+          "precision": 0.9474,
+          "recall": 0.9,
+          "f1": 0.9231,
+          "support": 20
+        },
+        "denied_collapsed": {
+          "precision": 0.2727,
+          "recall": 0.3,
+          "f1": 0.2857,
+          "support": 10
+        },
+        "not_transfer": {
+          "precision": 0.9882,
+          "recall": 0.9401,
+          "f1": 0.9635,
+          "support": 267
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "rumour",
+          "confirmed",
+          "denied_collapsed",
+          "not_transfer"
+        ],
+        "matrix": [
+          [
+            52,
+            0,
+            4,
+            3
+          ],
+          [
+            2,
+            18,
+            0,
+            0
+          ],
+          [
+            7,
+            0,
+            3,
+            0
+          ],
+          [
+            11,
+            1,
+            4,
+            251
+          ]
+        ]
+      }
+    },
+    "zeroshot": {
+      "n": 356,
+      "accuracy": 0.2753,
+      "macro_f1": 0.243,
+      "per_class": {
+        "rumour": {
+          "precision": 0.187,
+          "recall": 0.3898,
+          "f1": 0.2527,
+          "support": 59
+        },
+        "confirmed": {
+          "precision": 0.1731,
+          "recall": 0.9,
+          "f1": 0.2903,
+          "support": 20
+        },
+        "denied_collapsed": {
+          "precision": 0.0656,
+          "recall": 0.4,
+          "f1": 0.1127,
+          "support": 10
+        },
+        "not_transfer": {
+          "precision": 0.7794,
+          "recall": 0.1985,
+          "f1": 0.3164,
+          "support": 267
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "rumour",
+          "confirmed",
+          "denied_collapsed",
+          "not_transfer"
+        ],
+        "matrix": [
+          [
+            23,
+            12,
+            15,
+            9
+          ],
+          [
+            1,
+            18,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            4,
+            6
+          ],
+          [
+            99,
+            74,
+            41,
+            53
+          ]
+        ]
+      }
+    },
+    "llm": {
+      "n": 356,
+      "accuracy": 0.9438,
+      "macro_f1": 0.8576,
+      "per_class": {
+        "rumour": {
+          "precision": 0.8689,
+          "recall": 0.8983,
+          "f1": 0.8833,
+          "support": 59
+        },
+        "confirmed": {
+          "precision": 0.76,
+          "recall": 0.95,
+          "f1": 0.8444,
+          "support": 20
+        },
+        "denied_collapsed": {
+          "precision": 0.6667,
+          "recall": 0.8,
+          "f1": 0.7273,
+          "support": 10
+        },
+        "not_transfer": {
+          "precision": 0.9922,
+          "recall": 0.9588,
+          "f1": 0.9752,
+          "support": 267
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "rumour",
+          "confirmed",
+          "denied_collapsed",
+          "not_transfer"
+        ],
+        "matrix": [
+          [
+            53,
+            2,
+            4,
+            0
+          ],
+          [
+            0,
+            19,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            8,
+            1
+          ],
+          [
+            7,
+            4,
+            0,
+            256
+          ]
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Fine-tuned model loaded from `models/headline-classifier`.",
+    "Zero-shot baseline: model `typeform/distilbert-base-uncased-mnli`, one hypothesis per class.",
+    "LLM baseline: model `qwen/qwen3.7-flash`, 0 headline(s) without a valid answer counted as `not_transfer`."
+  ],
+  "finetuned_training": {
+    "best_epoch": 2,
+    "best_val": {
+      "epoch": 2,
+      "train_loss": 0.6321934727420115,
+      "val_loss": 0.8658406961132104,
+      "val_accuracy": 0.8732394366197183,
+      "val_macro_f1": 0.605853401619992
+    },
+    "n_train": 1282,
+    "n_val": 142
+  }
+}

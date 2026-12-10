@@ -27,12 +27,13 @@ FLAGS_CELL = """\
 RUN_COLLECTION = False     # re-collect headlines from live RSS / GDELT (feeds change: we ship the frozen CSV)
 RUN_TRAINING = True        # fine-tune DistilBERT and evaluate it (a few minutes on a GPU, longer on CPU)
 RUN_LLM_BASELINE = False   # re-query the LLM baseline (needs an API key); False = use the cached results
+RUN_CV = False             # rerun the 5-fold cross-validation (~15 min on a GPU); False = saved cv_metrics.json
 RUN_RAG_EVAL = False       # re-run the 20-question test set (needs Neo4j + an LLM key); False = cached answers
 REBUILD_RAG_INDEX = False  # rebuild the document index even if data/rag_index already exists
 """
 
 FAST_FLAGS = {"RUN_COLLECTION": False, "RUN_TRAINING": False, "RUN_LLM_BASELINE": False,
-              "RUN_RAG_EVAL": False, "REBUILD_RAG_INDEX": False}
+              "RUN_RAG_EVAL": False, "REBUILD_RAG_INDEX": False, "RUN_CV": False}
 
 
 def md(text: str):
@@ -100,6 +101,7 @@ import matplotlib.pyplot as plt
 from IPython.display import Image, Markdown, display
 
 warnings.filterwarnings("ignore", category=FutureWarning)
+warnings.filterwarnings("ignore", message="IProgress not found")  # tqdm without ipywidgets
 pd.set_option("display.max_colwidth", 120)
 pd.set_option("display.width", 160)
 
@@ -110,7 +112,7 @@ while not (ROOT / "requirements.txt").exists() and ROOT.parent != ROOT:
 os.chdir(ROOT)
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-print("Repository root:", ROOT)
+print("Repository root:", ROOT.name)
 
 
 def missing(what: str, hint: str = "") -> None:
@@ -407,8 +409,9 @@ if disagreements is not None and labelled is not None:
     md(r"""
 ## 3. Fine-tuning: transfer headline classifier
 
-Three systems are compared on the same held-out test split (accuracy and macro-F1, the main metric because the
-classes are imbalanced):
+Three systems are compared on the same headlines (accuracy and macro-F1, the main metric because the classes are
+imbalanced). The main result is a stratified 5-fold cross-validation over all labelled headlines
+(`classifier/cross_validate.py`, `results/classifier/cv_README.md`); the single held-out test split is secondary:
 
 1. **Fine-tuned DistilBERT** (`classifier/train.py`): `distilbert-base-uncased`, class-weighted cross-entropy,
    early stopping on a validation set carved out of the training split.
@@ -433,6 +436,28 @@ if RUN_TRAINING or RUN_LLM_BASELINE:
         missing("data/headlines/train.csv", "the labelled splits are needed to train")
 else:
     print("RUN_TRAINING=False: showing the saved results in results/classifier")
+'''),
+    code(r'''
+# Main classifier result: stratified 5-fold cross-validation over all labelled headlines (mean +- sd over folds).
+# RUN_CV=True reruns it (about 15 min on a GPU: 5 fine-tunings; the LLM baseline reuses its cache).
+if RUN_CV:
+    run_module("classifier.cross_validate")
+cv = read_json("results/classifier/cv_metrics.json")
+if cv is None:
+    missing("cross-validation results", "run python -m classifier.cross_validate")
+else:
+    with guard("cross-validation table"):
+        print(f"{cv['n_folds']}-fold CV over {cv['n']} headlines {cv.get('label_counts', '')}")
+        cv_rows = {}
+        for s, block in cv["systems"].items():
+            summ = block["summary"]
+            row = {"accuracy": f"{summ['accuracy']['mean']:.3f} +- {summ['accuracy']['std']:.3f}",
+                   "macro_f1": f"{summ['macro_f1']['mean']:.3f} +- {summ['macro_f1']['std']:.3f}"}
+            row.update({f"F1 {c}": f"{v['mean']:.2f} +- {v['std']:.2f}" for c, v in summ["per_class_f1"].items()})
+            row["macro_f1 per fold"] = [round(f["macro_f1"], 3) for f in block.get("folds", [])]
+            cv_rows[SYSTEM_NAMES.get(s, s)] = row
+        display(pd.DataFrame(cv_rows).T)
+        print("The single held-out split below is a secondary number (used by the demo and the model card).")
 '''),
     code(r'''
 SYSTEM_NAMES = {"finetuned": "Fine-tuned DistilBERT", "zeroshot": "Zero-shot NLI (base model)",
@@ -505,7 +530,8 @@ else:
         # The model just trained (models/headline-classifier) if present, else the published Hub model.
         local = ROOT / "models" / "headline-classifier"
         model = load_classifier(str(local) if (local / "config.json").exists() else None)
-        print("model:", model.source)
+        src = Path(str(model.source))
+        print("model:", src.relative_to(ROOT).as_posix() if src.is_absolute() and ROOT in src.parents else model.source)
         for headline, result in zip(HEADLINES, model.classify(HEADLINES)):
             top = max(result["scores"].values()) if result.get("scores") else float("nan")
             print(f"{result['label']:17s} {top:.2f}  {headline}")
@@ -599,7 +625,7 @@ def show_answer(example: dict, result: dict) -> None:
 
 
 LIVE = NEO4J_OK and LLM_OK and has_module("app.agent.service")
-cached = read_jsonl("results/rag_eval/answers.jsonl") if not LIVE else None
+cached = read_jsonl("results/rag_eval_v2/answers.jsonl") if not LIVE else None
 if LIVE:
     from app.agent.service import ask
 
@@ -612,7 +638,7 @@ elif cached is None:
 else:
     reasons = [name for name, ok in [("Neo4j", NEO4J_OK), ("LLM key", LLM_OK),
                                      ("app.agent.service", has_module("app.agent.service"))] if not ok]
-    print(f"Not available: {', '.join(reasons)}. Showing cached answers from results/rag_eval/answers.jsonl\n")
+    print(f"Not available: {', '.join(reasons)}. Showing cached answers from results/rag_eval_v2/answers.jsonl (v2 final run)\n")
     for example in EXAMPLES:
         match = cached.iloc[0:0]
         if example.get("id") and "id" in cached.columns:
@@ -629,16 +655,20 @@ else:
     md(r"""
 ## 6. RAG test set
 
-20 questions on the real data with expected answers (`eval/questions.jsonl`), 5 of them with no answer in our data.
-For each question we check the answer, the citations and the refusal. `RUN_RAG_EVAL=True` re-runs them through
-`ask()` (needs Neo4j and an LLM key); otherwise the cached answers and scores are loaded.
+20 questions on the real data with expected answers (`eval/questions.jsonl`), 5 of them with no answer in our data,
+and a fresh held-out set of 10 written after the fixes (`eval/questions_fresh.jsonl`). For each question we check the
+answer, the citations and the refusal. The table below is the report's §3.2 table: v1 (first run), v2 after generic
+fixes (before / after a crash fix), fresh set (before / after the crash fix). `RUN_RAG_EVAL=True` re-runs the 20
+questions through `ask()` (needs Neo4j and an LLM key, written to `results/rag_eval`); otherwise the cached answers
+and scores are loaded and the per-question detail is that of the v2 final run.
 """),
     code(r"""
 # eval.run_eval writes answers.jsonl (one response per question), metrics.json (scores) and report.md.
-EVAL_DIR = "results/rag_eval"
+EVAL_DIR = "results/rag_eval_v2"  # v2 final run; a live rerun goes to results/rag_eval
 if RUN_RAG_EVAL:
     if NEO4J_OK and LLM_OK:
         run_module("eval.run_eval")
+        EVAL_DIR = "results/rag_eval"
     else:
         missing("live evaluation", "needs Neo4j and an LLM key; showing the cached results instead")
 
@@ -667,6 +697,21 @@ else:
                     "latency p50 / p95 (s)": f"{b.get('latency_p50_s')} / {b.get('latency_p95_s')}"}
             for scope, b in scopes.items()
         }).T)
+
+RUNS = {"v1": "results/rag_eval_v1", "v2 before crash fix": "results/rag_eval_v2_before_crash_fix",
+        "v2 final": "results/rag_eval_v2", "fresh before crash fix": "results/rag_eval_fresh_before_crash_fix",
+        "fresh final": "results/rag_eval_fresh"}
+with guard("runs table"):
+    runs = {}
+    for name, folder in RUNS.items():
+        m = read_json(f"{folder}/metrics.json")
+        if m is not None:
+            o = m["overall"]
+            runs[name] = {"questions": o["questions"], "correct answers": rate_cell(o["answer"]),
+                          "correct citations": rate_cell(o["citations"]), "correct refusals": rate_cell(o["refusal"]),
+                          "latency p50 / p95 (s)": f"{o.get('latency_p50_s')} / {o.get('latency_p95_s')}"}
+    print(f"\nAll runs (report section 3.2); per-question detail below is from {EVAL_DIR}:")
+    display(pd.DataFrame(runs))
 """),
     code(r"""
 # Per-question table, then the failures with the assistant's answer.
@@ -700,8 +745,8 @@ if (ROOT / EVAL_DIR / "report.md").exists():
     md(r"""
 ## 7. Limits
 
-- **Labels.** The headlines were pre-labelled by an LLM and checked by hand by one of us; the classes overlap at
-  the edges (a "medical scheduled" story is a rumour until the club announces it), so some test labels are debatable.
+- **Labels.** Every headline was labelled by two LLM annotators, an LLM adjudicated their disagreements, and a
+  human checked 304 labels (all disagreements and a stratified sample); the classes overlap at the edges (a "medical scheduled" story is a rumour until the club announces it), so some test labels are debatable.
 - **Distribution shift.** The headlines come from a few weeks of feeds; new phrasing, other outlets or other
   languages will lower the accuracy. Live feeds change, so a new collection gives a different dataset (we ship ours).
 - **Small test sets.** The classifier test split and the 20 RAG questions give wide confidence intervals: a single

@@ -1,4 +1,4 @@
-"""Tests of the Cypher validator: rejected queries with their reason, accepted queries, EXPLAIN. Owner: D."""
+"""Tests of the Cypher validator: rejected queries with their reason, accepted queries, EXPLAIN."""
 
 import pytest
 

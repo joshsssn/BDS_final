@@ -1,4 +1,4 @@
-"""Helpers to run `.cypher` files statement by statement. Owner: A.
+"""Helpers to run `.cypher` files statement by statement.
 
 Used by the ingestion (constraints) and by the test fixtures (mini graph).
 """

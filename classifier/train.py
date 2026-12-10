@@ -59,6 +59,7 @@ from classifier.data import (
     RESULTS_DIR,
     SEED,
     read_split,
+    rel_to_root,
     train_val_split,
 )
 
@@ -214,7 +215,8 @@ def train(config: TrainConfig) -> dict[str, Any]:  # pylint: disable=too-many-lo
 
     counts = {label: sum(row["label"] == label for row in rows) for label in LABELS}
     log = {
-        "config": {key: value for key, value in asdict(config).items() if key != "extra"},
+        "config": {key: (rel_to_root(value) if key.endswith("_dir") and value else value)
+                   for key, value in asdict(config).items() if key != "extra"},
         "device": device.type,
         "gpu": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
         "n_train": len(train_rows),
@@ -225,7 +227,7 @@ def train(config: TrainConfig) -> dict[str, Any]:  # pylint: disable=too-many-lo
         "best_epoch": best_epoch,
         "best_val": next((h for h in history if h["epoch"] == best_epoch), None),
         "train_seconds": round(time.perf_counter() - started, 1),
-        "model_dir": str(output_dir),
+        "model_dir": rel_to_root(output_dir),
     }
     results_dir = Path(config.results_dir)
     results_dir.mkdir(parents=True, exist_ok=True)

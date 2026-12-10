@@ -1,4 +1,4 @@
-"""Tests of the LLM client factory and of the scripted fake model (no network). Owner: D."""
+"""Tests of the LLM client factory and of the scripted fake model (no network)."""
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage

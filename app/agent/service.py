@@ -47,7 +47,9 @@ def document_search() -> DocumentSearch | None:
     if not (Path(default_index_dir()) / "embeddings.npy").exists():
         logger.warning(f"no document index in {default_index_dir()}: run `python -m rag.index`")
         return None
-    return lambda query, k: get_retriever().search(query, k=k)
+    # The best passages come with the next and previous parts of their section: a rule cut by the chunking
+    # (a list of limits split across two parts) reaches the writer whole.
+    return lambda query, k: get_retriever().with_context(get_retriever().search(query, k=k))
 
 
 def build_toolbox(db: Neo4jClient, documents: DocumentSearch | None = None) -> ToolBox:

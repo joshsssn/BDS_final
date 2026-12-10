@@ -1,29 +1,25 @@
-"""Start the demo in one command: Neo4j with the real data, GDS scores, predictions, API and interface. Owner: D.
+"""Prepare the graph in one command: Neo4j with the real data, GDS scores and link predictions.
 
 Run with `python -m scripts.start_demo` (Windows: `.venv\\Scripts\\python -m scripts.start_demo`).
 
 1. Neo4j 5 + GDS in Docker, container `scout-neo4j-demo` on port 7690, with a named volume: the graph survives a
    restart, so only the first start loads the data (about 3 minutes). It never touches the test database (7688).
 2. The Transfermarkt DuckDB file is downloaded if `data/` does not have it (same URL as `make data`).
-3. Empty graph: ingestion of A (`scripts.seed_data`). No predictions yet: training of C
+3. Empty graph: ingestion (`scripts.seed_data`). No predictions yet: training of the link-prediction model
    (`ml.train_link_prediction`). Every start: GDS refresh (a few seconds; the scores are recomputed).
-4. The API starts on the first free port from 8000 and the browser opens `/ui`. Ctrl+C stops the API;
-   `--stop` also stops Neo4j.
+4. The command exits once the graph is ready; Neo4j keeps running (bolt://localhost:7690) until `--stop`.
 
 `--mini` serves the fictitious mini graph of the tests instead (container `scout-neo4j-mini`, port 7691, reloaded at
-every start): no download, ready in about 30 seconds. The LLM settings come from `.env` as usual; `API_KEY` too,
-unless `--api-key` is given.
+every start): no download, ready in about 30 seconds.
 """
 
 import argparse
 import os
 import shutil
-import socket
 import subprocess
 import sys
 import time
 import urllib.request
-import webbrowser
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,7 +27,6 @@ ROOT = Path(__file__).resolve().parents[1]
 DUCKDB_URL = "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/data/transfermarkt-datasets.duckdb"
 NEO4J_IMAGE = "neo4j:5"
 START_TIMEOUT_S = 180
-API_TIMEOUT_S = 60
 
 
 @dataclass(frozen=True)
@@ -99,12 +94,10 @@ def ensure_container(target: Target) -> None:
         docker("start", target.container)
 
 
-def target_env(target: Target, api_key: str | None) -> dict[str, str]:
-    """Environment of the child processes: it overrides `.env` for Neo4j only (and the key if given)."""
+def target_env(target: Target) -> dict[str, str]:
+    """Environment of the child processes: it overrides `.env` for Neo4j only."""
     env = dict(os.environ)
     env.update(NEO4J_URI=f"bolt://localhost:{target.port}", NEO4J_USER="neo4j", NEO4J_PASSWORD=target.password)
-    if api_key:
-        env["API_KEY"] = api_key
     return env
 
 
@@ -181,58 +174,14 @@ def refresh_gds(client) -> None:
     log(f"GDS scores computed in {report.duration_s:.1f} s")
 
 
-def free_port(start: int, attempts: int = 20) -> int:
-    """First port from `start` that nothing listens on."""
-    for port in range(start, start + attempts):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            if probe.connect_ex(("127.0.0.1", port)) != 0:
-                return port
-    raise SystemExit(f"no free port between {start} and {start + attempts - 1}")
-
-
-def wait_for_api(url: str, process: subprocess.Popen) -> None:
-    """Wait until `/api/health` answers, or stop if the API process died."""
-    deadline = time.monotonic() + API_TIMEOUT_S
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise SystemExit("the API stopped while starting: see the output above")
-        try:
-            with urllib.request.urlopen(f"{url}/api/health", timeout=2):
-                return
-        except OSError:
-            time.sleep(0.5)
-    raise SystemExit(f"the API did not answer on {url} within {API_TIMEOUT_S} s")
-
-
-def serve(env: dict[str, str], port: int, open_browser: bool) -> None:
-    """Run the API until Ctrl+C, opening the interface once it answers."""
-    url = f"http://localhost:{port}"
-    command = [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)]
-    process = subprocess.Popen(command, cwd=ROOT, env=env)  # pylint: disable=consider-using-with
-    try:
-        wait_for_api(url, process)
-        log(f"interface: {url}/ui   ·   Swagger: {url}/docs   ·   Ctrl+C to stop the API")
-        if open_browser:
-            webbrowser.open(f"{url}/ui")
-        process.wait()
-    except KeyboardInterrupt:
-        log("stopping the API")
-    finally:
-        if process.poll() is None:
-            process.terminate()
-            process.wait(timeout=10)
-
-
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Command-line options."""
-    parser = argparse.ArgumentParser(description="Start the demo: Neo4j with the real data, GDS, predictions, API, UI.")
+    parser = argparse.ArgumentParser(description="Prepare the graph: Neo4j with the real data, GDS, predictions.")
     parser.add_argument("--mini", action="store_true", help="serve the fictitious mini graph of the tests")
-    parser.add_argument("--port", type=int, default=8000, help="first API port to try (default 8000)")
-    parser.add_argument("--api-key", help="API key of the protected routes (default: API_KEY from .env)")
     parser.add_argument(
         "--import-rumours", action="store_true", help="import press rumours first (spends a little LLM credit)"
     )
-    parser.add_argument("--no-browser", action="store_true", help="do not open the browser")
+    parser.add_argument("--no-browser", action="store_true", help="kept for compatibility: no browser is opened")
     parser.add_argument("--stop", action="store_true", help="stop the demo Neo4j containers and exit")
     return parser.parse_args(argv)
 
@@ -249,7 +198,7 @@ def main(argv: list[str] | None = None) -> None:
                 log(f"{target.container} stopped")
         return
     target = MINI if args.mini else REAL
-    env = target_env(target, args.api_key)
+    env = target_env(target)
     ensure_container(target)
     client = connect(target)
     try:
@@ -264,7 +213,7 @@ def main(argv: list[str] | None = None) -> None:
         log(f"graph ready: {players:,} players")
     finally:
         client.close()
-    serve(env, free_port(args.port), not args.no_browser)
+    log(f"Neo4j ready: bolt://localhost:{target.port} (neo4j / {target.password}); `--stop` stops it")
 
 
 if __name__ == "__main__":

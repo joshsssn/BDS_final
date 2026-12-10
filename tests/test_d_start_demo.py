@@ -1,11 +1,9 @@
-"""Tests of the one-command demo launcher, without Docker, Neo4j or network. Owner: D."""
-
-import socket
+"""Tests of the one-command demo launcher, without Docker, Neo4j or network."""
 
 import pytest
 
 from scripts import start_demo
-from scripts.start_demo import MINI, REAL, docker_run_args, free_port, parse_args, target_env
+from scripts.start_demo import MINI, REAL, docker_run_args, parse_args, target_env
 
 
 def test_real_target_keeps_its_data_in_a_volume_and_never_uses_the_test_ports():
@@ -21,26 +19,18 @@ def test_mini_target_is_disposable():
     assert "--rm" in args and "-v" not in args and "7691:7687" in args
 
 
-def test_environment_overrides_neo4j_only_unless_a_key_is_given(monkeypatch):
-    monkeypatch.setenv("API_KEY", "from-env")
-    env = target_env(REAL, None)
+def test_environment_overrides_neo4j_only(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "from-env")
+    env = target_env(REAL)
     assert env["NEO4J_URI"] == "bolt://localhost:7690" and env["NEO4J_PASSWORD"] == "demopassword"
-    assert env["API_KEY"] == "from-env"
-    assert target_env(MINI, "demo")["API_KEY"] == "demo"
-
-
-def test_free_port_skips_a_busy_port():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
-        busy.bind(("127.0.0.1", 0))
-        busy.listen()
-        port = busy.getsockname()[1]
-        assert free_port(port, attempts=5) != port
+    assert env["LLM_PROVIDER"] == "from-env"
+    assert target_env(MINI)["NEO4J_URI"] == "bolt://localhost:7691"
 
 
 def test_options():
-    args = parse_args(["--mini", "--port", "8100", "--no-browser"])
-    assert args.mini and args.port == 8100 and args.no_browser and not args.import_rumours and not args.stop
-    assert parse_args([]).port == 8000
+    args = parse_args(["--mini", "--no-browser"])
+    assert args.mini and args.no_browser and not args.import_rumours and not args.stop
+    assert not parse_args([]).mini
 
 
 def test_a_clear_message_when_docker_is_missing(monkeypatch):

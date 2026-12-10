@@ -1,6 +1,6 @@
 """Thin wrapper around the Neo4j Python driver, shared by every service.
 
-Owner: A. Services receive a `Neo4jClient` (dependency injection) and never open a driver themselves.
+Services receive a `Neo4jClient` (dependency injection) and never open a driver themselves.
 All Cypher must be parameterised: pass values in `params`, never format them into the query string.
 """
 
@@ -67,8 +67,3 @@ def get_client() -> Neo4jClient:
         settings.neo4j_database,
         settings.neo4j_query_timeout_s,
     )
-
-
-def get_db() -> Neo4jClient:
-    """FastAPI dependency. Tests override it with a client bound to the test database."""
-    return get_client()

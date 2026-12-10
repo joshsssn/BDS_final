@@ -1,4 +1,4 @@
-"""Club-name rules shared by the agent and the rumour import. Owner: D.
+"""Club-name rules shared by the agent and the rumour import.
 
 Both were found on the real graph, where the mini graph had no such case: the full-text index finds nothing for
 "PSG", and "Benfica" or "Real Madrid" also match their youth and reserve teams, so a name that should resolve to one

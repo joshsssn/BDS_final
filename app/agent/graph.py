@@ -1,4 +1,4 @@
-"""LangGraph state graph of the scouting agent. Owner: D (document RAG routing added for the BDS project).
+"""LangGraph state graph of the scouting agent (document RAG routing added for the BDS project).
 
     START -> router --(out of scope / not covered / ambiguous name)--> END (refusal or clarifying question)
                |
@@ -21,26 +21,36 @@ import json
 import operator
 import re
 import time
-from typing import Annotated, Any, Literal, TypedDict
+import unicodedata
+from typing import Annotated, Any, Iterable, Literal, TypedDict
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
-from app.agent.evidence import GraphEvidence, number_is_supported, numbers_in_data, numbers_in_text
+from app.agent.evidence import (
+    EXACT_BELOW,
+    GraphEvidence,
+    number_is_supported,
+    numbers_in_data,
+    numbers_in_text,
+)
 from app.agent.names import is_second_team
 from app.agent.scope import coverage_refusal, needs_documents, not_in_data_answer
-from app.agent.tools import DOCUMENT_TOOL, ToolBox, ToolResult, failure
+from app.agent.tools import DOCUMENT_TOOL, ToolBox, ToolResult, evidence_from_rows, failure
 from app.llm.client import get_chat_model, structured
 from app.models.agent import AgentAnswer, Claim, Nature, ToolCall
 
 MAX_TOOL_CALLS = 6
-# Characters of tool results given to the writer (five passages are about 10,000 characters on their own).
-MAX_WRITER_CHARS = 28000
+# Characters of tool results given to the writer (five passages and their neighbours are about 18,000 characters).
+MAX_WRITER_CHARS = 40000
 MAX_PLANNER_TURNS = 8
 # Past this many seconds the planner stops calling tools and the writer answers with what it has, so that a
-# question stays under the 120 s read timeout of the nginx proxy in front of the API.
+# question stays within a reasonable wait (the Space shows the answer only once it is complete).
 MAX_PLANNING_SECONDS = 60.0
+# The writer retries an empty draft only before this many seconds: a second writer call after a long planning
+# phase would keep the user waiting too long.
+MAX_RETRY_SECONDS = 75.0
 DOC_PREFIX = "Doc:"
 Route = Literal["graph", "documents", "both", "none"]
 
@@ -91,24 +101,46 @@ Use the parameterised tools first: they are tested and their totals are right. R
 choosing; call `cypher_fallback` only for what no other tool covers (read-only, LIMIT <= 100).
 Use at most {max_calls} tool calls in total. Known entities: {entities}. Stop calling tools once you have enough data.
 Any number you will state must appear in a tool result: let the tools or the query compute totals and counts.
+Fetch everything the question asks for: every figure (fees, totals, values, scores) AND who or what it is about
+(player and club names with their ids), so that the answer can name them.
 {documents}"""
 
 PLANNER_DOCUMENTS_HINT = """This question also needs rules or context: passages from `search_documents` are
-already in the conversation. Call `search_documents` again only with a sharper query if they miss the point;
-use the graph tools for figures."""
+already in the conversation. Call `search_documents` again only with a sharper query (the rule alone, without
+the graph part of the question) if they miss the point; use the graph tools for figures. When the rule applies to
+a figure (a percentage of a fee), fetch that figure and the entities it belongs to: the writer does the arithmetic."""
 
 WRITER_PROMPT = """Write the final answer to the user's question from the tool results below, and nothing else.
-Split it into short claims. For each claim:
+Return `answer` (the text the user reads) and `claims` (the same facts split into short checkable statements).
+EVERY fact of the answer must also be a claim: an answer without claims is discarded, so whenever the tool results
+hold anything relevant to the question, return at least one claim. For each claim:
 - `nature` is `verified` for graph facts, `predicted` for results of `predicted_moves` (ML hypotheses),
   `rumour` for results of `rumours` (press, unconfirmed unless the status says confirmed). Never present a
   prediction or a rumour as a fact.
-- `evidence_ids` are copied from the `evidence_ids` of the tool results (form `Label:id`). A claim taken from a
-  document passage cites the passage id (`Doc:<doc_id>#<section>`) and has nature `verified`; name the document
-  and the article in the claim text (e.g. "FIFA RSTP, Article 5: ...").
+- `evidence_ids` are copied from the `evidence_ids` of the tool results (form `Label:id`). Cite the main entity of
+  the claim too (the `Player:` or `Club:` id of the player or club it is about), not only the detail rows (a
+  `Valuation:` or `Competition:` id). A claim taken from a document passage cites the passage id
+  (`Doc:<doc_id>#<section>`) and has nature `verified`; name the document and the article in the claim text
+  (e.g. "FIFA RSTP, Article 5: ...").
+- a claim that applies a rule from a passage to a figure from the graph (e.g. a percentage of a transfer fee) cites
+  BOTH the `Doc:` id and the graph id of that figure, and states the calculation ("X% of EUR <fee> =
+  EUR <result>", with the real figures).
 - copy every number exactly as it appears in the tool results; a rule must be stated as the passage states it.
 - never use your own knowledge: what the tool results do not say is not in our data.
+Be specific, never vague. The `answer` (2 to 6 sentences, or a short list) states the key figures themselves: totals,
+fees, market values, scores of a ranking, percentages, caps, thresholds, limits, counts, durations, dates and years,
+article numbers, and the names of the players and clubs they are about. For a ranking or a list, give each item
+with its figure. For a rule, give every case or category the passage distinguishes with its own figure, threshold
+and exception (e.g. "A% up to threshold T, B% above T"). For a ruling, a case or an event, give its year or date and
+who decided it when the passage says so. A passage marked `context_of` continues the passage it follows: read them
+together.
 Results of `similar_players` mean shared teammate circles (same squads), not the same position or style: say so.
 If the results do not answer the question, return no claim and say so in one sentence."""
+
+WRITER_RETRY = """Your draft has no claim, but the tool results above contain data on this question (ids: {ids}).
+Write the answer again: every fact as a claim citing the `evidence_ids` it comes from, with the exact figures.
+Return no claim when these results do not hold what the question asks (e.g. a figure such as a salary or a date
+the results do not contain): never replace the asked fact with another fact about the same player or club."""
 
 
 class RouteDecision(BaseModel):
@@ -389,9 +421,31 @@ class ScoutAgent:
             default=str,
             ensure_ascii=False,
         )
-        draft = structured(self._large(), AgentDraft).invoke(
-            [SystemMessage(WRITER_PROMPT), HumanMessage(payload[:MAX_WRITER_CHARS])]
-        )
+        messages: list[BaseMessage] = [SystemMessage(WRITER_PROMPT), HumanMessage(payload[:MAX_WRITER_CHARS])]
+        writer = structured(self._large(), AgentDraft)
+        try:
+            draft = writer.invoke(messages)
+        except Exception:  # pylint: disable=broad-exception-caught
+            # A malformed draft (invalid JSON, wrong schema) is asked for once more; if it fails again the draft
+            # is empty and the verifier refuses, rather than the whole question failing with an error.
+            try:
+                draft = writer.invoke(messages)
+            except Exception:  # pylint: disable=broad-exception-caught
+                draft = AgentDraft()
+        evidence = [e for result in state.get("results", []) if not result.error and result.tool != "resolve_entity"
+                    for e in result.evidence_ids]
+        elapsed = time.monotonic() - state.get("started", time.monotonic())
+        if not draft.claims and evidence and elapsed < MAX_RETRY_SECONDS:
+            # The evaluation saw the writer return an empty claim list (or put everything in `answer`) on results
+            # that did answer the question: the verifier then refuses. One retry that names the evidence fixes it;
+            # the verifier still checks whatever comes back.
+            retry = WRITER_RETRY.format(ids=", ".join(list(dict.fromkeys(evidence))[:12]))
+            messages += [AIMessage(content=draft.model_dump_json()), HumanMessage(retry)]
+            try:
+                second = writer.invoke(messages)
+            except Exception:  # pylint: disable=broad-exception-caught
+                second = draft
+            draft = second if second.claims else draft
         return {"draft": draft}
 
     def _verifier(self, state: AgentState) -> dict[str, Any]:  # pylint: disable=too-many-locals
@@ -401,6 +455,13 @@ class ScoutAgent:
         seen, known_numbers = collect_support(state)
         passages = collect_passages(state)
         question_numbers = set(numbers_in_text(state["question"]))
+        graph_results = [result for result in state.get("results", [])
+                         if not result.error and result.tool != DOCUMENT_TOOL and result.evidence_ids]
+        claims = [
+            complete_evidence(claim, seen, state.get("entities", []), passages, graph_results)
+            for claim in draft.claims
+        ]
+        draft = draft.model_copy(update={"claims": claims})
         cited = {evidence for claim in draft.claims for evidence in claim.evidence_ids}
         graph_cited = {evidence for evidence in cited if not evidence.startswith(DOC_PREFIX)}
         existing = self._graph_evidence().existing(graph_cited) if graph_cited else set()
@@ -424,7 +485,9 @@ class ScoutAgent:
         answer = draft.answer.strip()
         prose_numbers = known_numbers | {value for claim in kept for value in claim_numbers(claim, passages)}
         unsupported_prose = any(not number_is_supported(value, prose_numbers) for value in numbers_in_text(answer))
-        if removed or not answer or unsupported_prose:
+        # The evaluation found summaries that dropped the very figures the claims state ("league X brings the most
+        # money", without the amount): the verified claims then become the answer.
+        if removed or not answer or unsupported_prose or missing_key_figures(answer, kept):
             answer = render_answer(kept, removed)
         final = AgentAnswer(answer=answer, claims=kept, removed_claims=removed, trace=trace)
         return {"final": final}
@@ -451,6 +514,144 @@ def collect_passages(state: AgentState) -> dict[str, str]:
             text = f"{passage.get('document', '')}\n{passage.get('section', '')}\n{passage.get('text', '')}"
             passages[passage["id"]] = text
     return passages
+
+
+_DETAIL_OWNER = re.compile(r"^Valuation:(\d+)-")
+_PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|per\s*cent\b|percent\b)", re.IGNORECASE)
+_LONG_INTEGER = re.compile(r"(?<![\w.,])(\d{5,})(?![\w.,])")
+
+
+def fold(text: str) -> str:
+    """Case- and accent-insensitive form of a name or a sentence (typographic apostrophes made plain)."""
+    decomposed = unicodedata.normalize("NFKD", text.replace("’", "'"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).casefold()
+
+
+def complete_evidence(claim: Claim, seen: dict[str, set[str]], entities: list[dict[str, Any]],
+                      passages: dict[str, str], graph_results: list[ToolResult]) -> Claim:
+    """Add to a claim the evidence ids its own content points to, when a tool returned them in this run.
+
+    - the owner of a detail id (`Valuation:123-2024-06-07` is about `Player:123`) and every resolved entity
+      the claim names: the answer then cites the player or club itself, not only its rows;
+    - for a document claim that states an amount taken from the graph (a rule applied to a transfer fee), the
+      graph ids of the row holding that amount (or the amount the cited percentage is taken of), so that the claim
+      is checked as the mixed claim it is instead of being removed for a figure "not in the passage".
+    Nothing is added that no tool returned; the verifier then checks the claim as usual.
+    """
+    ids = list(claim.evidence_ids)
+    graph_ids = [evidence for evidence in ids if not evidence.startswith(DOC_PREFIX)]
+    added: list[str] = []
+    if graph_ids:
+        for evidence in graph_ids:
+            owner = _DETAIL_OWNER.match(evidence)
+            if owner:
+                added.append(f"Player:{owner.group(1)}")
+        text = fold(claim.text)
+        for entity in entities:
+            name, kind = str(entity.get("name") or ""), str(entity.get("kind") or "")
+            if name and kind and fold(name) in text:
+                added.append(f"{kind.capitalize()}:{entity.get('id')}")
+    elif ids and graph_results:
+        added += graph_ids_for_amounts(claim, passages, graph_results)
+    added = [evidence for evidence in dict.fromkeys(added) if evidence in seen and evidence not in ids]
+    if not added:
+        return claim
+    # The main entity goes first: the sources list follows the order of the ids.
+    entity_first = [e for e in added if e.split(":", 1)[0] in ("Player", "Club")]
+    return claim.model_copy(update={"evidence_ids": entity_first + ids + [e for e in added if e not in entity_first]})
+
+
+def graph_ids_for_amounts(claim: Claim, passages: dict[str, str], graph_results: list[ToolResult]) -> list[str]:
+    """Graph ids proving the amounts (>= 10,000) a document-only claim states and its passages do not.
+
+    Empty when the claim states no such amount, or when one of them is in no graph row either (the claim is then
+    left as it is and the verifier removes it). Small numbers are never matched: a count of 3 in some row must not
+    make a rule's "3" look supported.
+    """
+    allowed = claim_numbers(claim, passages)
+    amounts = [value for value in numbers_in_text(rule_figures_text(claim.text))
+               if not number_is_supported(value, allowed)]
+    if not amounts or any(abs(value) < EXACT_BELOW for value in amounts):
+        return []
+    percents = percent_figures(text for evidence in claim.evidence_ids for text in cited_passages(evidence, passages))
+    # Only a calculation qualifies: every such amount is a cited percentage of a graph amount, or that amount
+    # itself. A graph figure merely restated as part of a rule ("the cap is 12 M€") stays unsupported.
+    graph_numbers = numbers_in_data([result.data for result in graph_results])
+    applied = applied_figures(amounts, percents, graph_numbers)
+    if percents & percent_figures([claim.text]):
+        # "up to X% of the EUR <fee>": the claim applies a cited percentage to a graph amount it names.
+        applied |= {value for value in amounts if number_is_supported(value, graph_numbers)}
+    if any(not number_is_supported(value, applied) for value in amounts):
+        return []
+    found: list[str] = []
+    for value in amounts:
+        targets = [value] + [value * 100 / percent for percent in percents if percent]
+        ids = next((ids for result in graph_results if (ids := ids_of_value(targets, result))), None)
+        if ids is None:
+            return []
+        found += ids
+    return found
+
+
+def ids_of_value(targets: list[float], result: ToolResult) -> list[str]:
+    """Evidence ids of the first row of `result` holding one of `targets` (the result's first ids if no row
+    carries ids of its own); empty when no number of the result matches."""
+    rows: list[dict[str, Any]] = []
+
+    def walk(data: Any) -> None:
+        if isinstance(data, dict):
+            rows.append(data)
+            for value in data.values():
+                walk(value)
+        elif isinstance(data, list):
+            for value in data:
+                walk(value)
+
+    walk(result.data)
+    for row in rows:
+        scalars = {key: value for key, value in row.items() if not isinstance(value, (dict, list))}
+        numbers = numbers_in_data(scalars)
+        if any(number_is_supported(target, numbers) for target in targets):
+            own = [evidence for evidence in evidence_from_rows(scalars) if evidence in result.evidence_ids]
+            return own or result.evidence_ids[:3]
+    return []
+
+
+def percent_figures(texts: Iterable[str]) -> set[float]:
+    """Percentages stated in `texts` ("10%", "10 per cent")."""
+    return {float(raw.replace(",", ".")) for text in texts for raw in _PERCENT.findall(text)}
+
+
+def applied_figures(values: list[float], percents: set[float], bases: set[float]) -> set[float]:
+    """Values that are a cited percentage of a known amount, with that amount (10% of 50M -> 5M and 50M)."""
+    found: set[float] = set()
+    for value in values:
+        for percent in percents:
+            if not percent:
+                continue
+            base = value * 100 / percent
+            if abs(base) >= EXACT_BELOW and number_is_supported(base, bases):
+                found |= {value, base}
+    return found
+
+
+def key_figures(text: str) -> list[float]:
+    """Figures an answer must not drop: percentages and amounts of at least 10,000 (not counts or dates)."""
+    text = rule_figures_text(text)
+    return [float(raw.replace(",", ".")) for raw in _PERCENT.findall(text)] + [
+        value for value in numbers_in_text(text) if abs(value) >= EXACT_BELOW
+    ]
+
+
+def missing_key_figures(answer: str, claims: list[Claim]) -> bool:
+    """True when the prose drops every key figure of some kept claim (a summary may skip the intermediate points
+    of a long series, not all the figures of a fact: "league X pays the most" without the amount)."""
+    stated = set(numbers_in_text(answer))
+    for claim in claims:
+        figures = key_figures(claim.text)
+        if figures and not any(number_is_supported(value, stated) for value in figures):
+            return True
+    return False
 
 
 def cited_passages(evidence: str, passages: dict[str, str]) -> list[str]:
@@ -500,8 +701,9 @@ NUMBER_WORDS = {
 _NUMBER_WORD = re.compile(rf"\b({'|'.join(NUMBER_WORDS)})\b")
 
 
-def document_problem(claim: Claim, passages: dict[str, str], graph_numbers: set[float],
-                     question_numbers: set[float]) -> str | None:
+def document_problem(  # pylint: disable=too-many-locals
+    claim: Claim, passages: dict[str, str], graph_numbers: set[float], question_numbers: set[float]
+) -> str | None:
     """Why a claim citing document passages is not supported by them, or None.
 
     Its `Doc:` ids must be passages retrieved in this run; every figure must appear in the cited passages (or in
@@ -512,10 +714,21 @@ def document_problem(claim: Claim, passages: dict[str, str], graph_numbers: set[
     texts = [text for evidence in doc_ids for text in cited_passages(evidence, passages)]
     corpus = re.sub(r"\s+", " ", "\n".join(texts)).lower()
     allowed = claim_numbers(claim, passages)
-    if len(doc_ids) < len(claim.evidence_ids):
+    mixed = len(doc_ids) < len(claim.evidence_ids)
+    if mixed:
         # A document-only claim states a rule: a figure taken from the question ("can a loan last 5 years?")
         # or from the graph must not become part of that rule. Mixed claims may combine both sources.
         allowed |= graph_numbers | question_numbers
+    # A rule applied to an amount ("10% of EUR 50M = EUR 5M") is a calculation, not a figure of the rule: the result
+    # and its base are accepted when the percentage is in the cited passages and the base is a known amount (from
+    # the graph for a mixed claim, from the question for a document-only one).
+    figures_stated = numbers_in_text(rule_figures_text(claim.text))
+    percents = percent_figures(texts)
+    bases = graph_numbers | question_numbers if mixed else question_numbers
+    allowed |= applied_figures(figures_stated, percents, bases)
+    if percents & percent_figures([claim.text]):
+        allowed |= {value for value in figures_stated
+                    if abs(value) >= EXACT_BELOW and number_is_supported(value, bases)}
     articles = [ref for ref in _ARTICLE_REF.findall(claim.text) if not re.search(rf"\barticle\s+{ref}\b", corpus,
                                                                                     re.IGNORECASE)]
     if articles:
@@ -597,9 +810,14 @@ def format_number(value: float) -> str:
 def render_answer(kept: list[Claim], removed: list[Claim]) -> str:
     """Rebuild the answer from the verified claims only, labelling predictions and rumours."""
     labels = {"verified": "", "predicted": "[prediction] ", "rumour": "[rumour] "}
-    lines = [f"{labels[claim.nature]}{claim.text}" for claim in kept]
+    lines = [f"{labels[claim.nature]}{readable_amounts(claim.text)}" for claim in kept]
     if not lines:
         lines.append("I could not find verifiable information in the graph to answer this question.")
     if removed:
         lines.append(f"({len(removed)} unsupported claim(s) removed by the verifier.)")
     return " ".join(lines)
+
+
+def readable_amounts(text: str) -> str:
+    """`EUR140000000` -> `EUR140,000,000` (thousands separators on long bare integers, the value is unchanged)."""
+    return _LONG_INTEGER.sub(lambda match: f"{int(match.group(1)):,}", text)

@@ -1,12 +1,11 @@
-"""Graph Data Science and link prediction. Owner: C.
+"""Graph Data Science and link prediction.
 
-Contract: keep these method names, parameters and return types. Agent tools (D) call them directly.
+Contract: keep these method names, parameters and return types. Agent tools call them directly.
 Algorithms write their scores on the nodes (`pagerank`, `community_id`, `betweenness`, `embedding`) so that
 reads stay cheap.
 
 `refresh` builds two in-memory projections, runs the algorithms in `write` mode and always drops the projections,
-even when an algorithm fails. Each step is its own transaction; the API runs `refresh` on a client with the longer
-`GDS_TIMEOUT_S` limit (see `app/routers/network.py`), since a step on the full graph can exceed the 10 s of reads.
+even when an algorithm fails. Each step is its own transaction.
 """
 
 import logging
@@ -20,7 +19,6 @@ from app.models.network import ClubScore, Community, GdsRefreshReport, Predicted
 
 logger = logging.getLogger(__name__)
 
-GDS_TIMEOUT_S = 600.0  # same limit as nginx on /api/admin/
 EMBEDDING_DIMENSION = 64
 RANDOM_SEED = 42
 MAX_COMMUNITIES = 100

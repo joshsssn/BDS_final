@@ -19,6 +19,19 @@ DATA_DIR = ROOT / "data" / "headlines"
 MODEL_DIR = ROOT / "models" / "headline-classifier"
 RESULTS_DIR = ROOT / "results" / "classifier"
 
+
+def rel_to_root(path: str | Path | None) -> str | None:
+    """``path`` relative to the repository root (POSIX slashes) when it lies inside it, else unchanged.
+
+    Used for the paths written into result files, so they never carry a local user folder.
+    """
+    if path is None:
+        return None
+    try:
+        return Path(path).resolve().relative_to(ROOT).as_posix()
+    except (ValueError, OSError):
+        return str(path)
+
 BASE_MODEL = "distilbert-base-uncased"
 HUB_REPO = "Joshssn/football-transfer-headline-classifier"
 SEED = 42

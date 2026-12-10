@@ -30,8 +30,9 @@ ml/artifacts/
 
 # BDS final project
 models/
-results/classifier/llm_cache.json
 .venv/
 !data/docs/
 !data/headlines/
 !data/rag_index/
+# raw Wayback RSS snapshots contain publisher descriptions: kept local only (raw.csv is the frozen collection)
+data/headlines/cache/wayback/

@@ -1,4 +1,4 @@
-"""Rumour models. Owner: D."""
+"""Rumour models."""
 
 from datetime import date
 from typing import Literal
@@ -30,7 +30,7 @@ class RumourOut(BaseModel):
 
 
 class ImportRequest(BaseModel):
-    """Body of `POST /api/rumours/import`. Empty `feed_urls` means the default feeds."""
+    """Options of `RumourService.import_feeds`. Empty `feed_urls` means the default feeds."""
 
     feed_urls: list[str] = Field(default_factory=list, max_length=20)
     max_articles: int = Field(50, ge=1, le=500)

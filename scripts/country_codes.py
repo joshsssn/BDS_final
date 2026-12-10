@@ -1,4 +1,4 @@
-"""Country names used by Transfermarkt mapped to three-letter codes (`Country.code`). Owner: A.
+"""Country names used by Transfermarkt mapped to three-letter codes (`Country.code`).
 
 Codes are FIFA trigrams (`FRA`, `ENG`, `POR`, `BRA`, like the mini graph), because Transfermarkt splits the
 United Kingdom into England, Scotland, Wales and Northern Ireland, which ISO 3166 does not. Territories without a

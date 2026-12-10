@@ -1,0 +1,75 @@
+{
+  "config": {
+    "base_model": "distilbert-base-uncased",
+    "max_len": 64,
+    "batch_size": 16,
+    "epochs": 6,
+    "patience": 2,
+    "lr": 5e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "val_fraction": 0.1,
+    "class_weights": true,
+    "fp16": true,
+    "seed": 42,
+    "data_dir": null,
+    "output_dir": "models/headline-classifier",
+    "results_dir": "results/classifier"
+  },
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+  "n_train": 1282,
+  "n_val": 142,
+  "train_label_counts": {
+    "rumour": 237,
+    "confirmed": 77,
+    "denied_collapsed": 41,
+    "not_transfer": 1069
+  },
+  "class_weights": [
+    1.5046948194503784,
+    4.644927501678467,
+    8.662161827087402,
+    0.33281412720680237
+  ],
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.2204697033544412,
+      "val_loss": 1.0087223691000065,
+      "val_accuracy": 0.8169014084507042,
+      "val_macro_f1": 0.47521892209081884
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6321934727420115,
+      "val_loss": 0.8658406961132104,
+      "val_accuracy": 0.8732394366197183,
+      "val_macro_f1": 0.605853401619992
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.30894811496185065,
+      "val_loss": 1.0495727994072606,
+      "val_accuracy": 0.823943661971831,
+      "val_macro_f1": 0.5713687485044269
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1579650823664728,
+      "val_loss": 1.6214976915171448,
+      "val_accuracy": 0.852112676056338,
+      "val_macro_f1": 0.538635503130916
+    }
+  ],
+  "best_epoch": 2,
+  "best_val": {
+    "epoch": 2,
+    "train_loss": 0.6321934727420115,
+    "val_loss": 0.8658406961132104,
+    "val_accuracy": 0.8732394366197183,
+    "val_macro_f1": 0.605853401619992
+  },
+  "train_seconds": 64.3,
+  "model_dir": "models/headline-classifier"
+}

@@ -1,4 +1,4 @@
-"""Tests of the source reliability and of the nature labels of the hypothesis tools. Owner: D."""
+"""Tests of the source reliability and of the nature labels of the hypothesis tools."""
 
 import pytest
 

@@ -406,3 +406,150 @@ def test_resilient_model_recovers_tool_calls_of_bound_tools(monkeypatch):
     bound = llm.get_chat_model("large").bind_tools(tools.as_langchain_tools({DOCUMENT_TOOL}))
     reply = bound.invoke("What are the loan rules?")
     assert reply.tool_calls[0]["name"] == DOCUMENT_TOOL and reply.tool_calls[0]["args"] == {"query": "loans"}
+
+
+# ---------- fixes from the first real evaluation (generic behaviours, no test question) ----------
+
+AGENT_FEES = "Doc:fifa_football_agent_regulations#article-15"
+FEE_PASSAGE = {
+    "chunk_id": "fifa_football_agent_regulations#article-15", "doc_id": "fifa_football_agent_regulations",
+    "title": "FIFA Football Agent Regulations", "section": "Article 15 Service fee cap",
+    "source_url": "https://example.org/fifa-agents.pdf", "score": 0.85, "dense_score": 0.80,
+    "text": "Releasing Entity: 10% of the Transfer Compensation. Individual or Engaging Entity: 5% of the "
+            "remuneration up to USD 200,000, 3% above.",
+}
+
+
+def test_an_empty_draft_is_written_again_once_when_tools_returned_data():
+    claim = registration_claim()
+    drafts = [AgentDraft(answer="Three clubs.", claims=[]), AgentDraft(answer="x", claims=[claim])]
+    agent, _, large, _ = make_agent([RouteDecision(route="documents")], drafts)
+    answer = agent.ask("Can a player be registered with three clubs in one season?")
+    assert not answer.refused and answer.claims == [claim]
+    assert len(large.calls) == 2 and ARTICLE_5 in large.calls[1][-1].content  # the retry names the evidence
+
+
+def test_a_second_empty_draft_still_ends_in_a_refusal():
+    agent, _, large, _ = make_agent([RouteDecision(route="documents")], [AgentDraft(), AgentDraft()])
+    answer = agent.ask("Can a player be registered with three clubs in one season?")
+    assert answer.refused and len(large.calls) == 2
+
+
+def test_no_writer_retry_after_the_time_budget(monkeypatch):
+    import app.agent.graph as graph_module  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setattr(graph_module, "MAX_RETRY_SECONDS", 0.0)
+    agent, _, large, _ = make_agent([RouteDecision(route="documents")], [AgentDraft(), AgentDraft()])
+    answer = agent.ask("Can a player be registered with three clubs in one season?")
+    assert answer.refused and len(large.calls) == 1  # a second writer call would exceed the time budget
+
+
+def test_the_main_entity_is_cited_with_its_detail_rows():
+    claim = Claim(text="Lucas Marchand peaked at 12 M€ (2024-12-15).", nature="verified",
+                  evidence_ids=["Valuation:1-2024-12-15"])
+    agent, _, _, _ = make_agent([RouteDecision(route="graph", entity_names=["Lucas Marchand"])],
+                                [tool_call("value_trend", player_id=1), AIMessage("done"),
+                                 AgentDraft(answer="He peaked at 12 M€.", claims=[claim])])
+    answer = agent.ask("What was Lucas Marchand's peak value?")
+    assert answer.claims[0].evidence_ids == ["Player:1", "Valuation:1-2024-12-15"]
+
+
+def test_an_entity_no_tool_returned_is_never_added():
+    claim = Claim(text="Diogo Santos is a Left-Back.", nature="verified", evidence_ids=["Valuation:1-2024-12-15"])
+    agent, _, _, _ = make_agent([RouteDecision(route="graph")],
+                                [tool_call("value_trend", player_id=1), AIMessage("done"),
+                                 AgentDraft(answer="x", claims=[claim])])
+    kept = agent.ask("Is Diogo Santos a left-back?").claims
+    assert kept[0].evidence_ids[0] == "Player:1" and "Player:5" not in kept[0].evidence_ids
+
+
+def test_a_summary_that_drops_the_figures_is_replaced_by_the_claims():
+    claim = Claim(text="SC Alvorada earned €50000000 from 2 sales to the Premier League.", nature="verified",
+                  evidence_ids=["Club:7", "Competition:GB1"])
+    agent, _, _, _ = make_agent([RouteDecision(route="graph", entity_names=["SC Alvorada"])],
+                                [tool_call("club_pipeline", club_id=7), AIMessage("done"),
+                                 AgentDraft(answer="The Premier League brings SC Alvorada the most money.",
+                                            claims=[claim])])
+    answer = agent.ask("Which league brings SC Alvorada the most money?")
+    assert answer.answer == "SC Alvorada earned €50,000,000 from 2 sales to the Premier League."
+
+
+def test_a_summary_may_skip_the_intermediate_points_of_a_series():
+    series = Claim(text="Lucas Marchand went from €3,000,000 (2022-06-30) to €7,000,000 (2023-06-30) and "
+                        "€12,000,000 (2024-12-15).", nature="verified", evidence_ids=["Player:1"])
+    prose = "Lucas Marchand's value rose from €3M in 2022 to €12M in December 2024."
+    agent, _, _, _ = make_agent([RouteDecision(route="graph", entity_names=["Lucas Marchand"])],
+                                [tool_call("value_trend", player_id=1), AIMessage("done"),
+                                 AgentDraft(answer=prose, claims=[series])])
+    assert agent.ask("How did Lucas Marchand's value evolve?").answer == prose
+
+
+def test_a_summary_that_keeps_the_figures_is_kept():
+    claim = Claim(text="SC Alvorada earned €50,000,000 from the Premier League.", nature="verified",
+                  evidence_ids=["Club:7", "Competition:GB1"])
+    prose = "The Premier League brings SC Alvorada the most money: €50M."
+    agent, _, _, _ = make_agent([RouteDecision(route="graph", entity_names=["SC Alvorada"])],
+                                [tool_call("club_pipeline", club_id=7), AIMessage("done"),
+                                 AgentDraft(answer=prose, claims=[claim])])
+    assert agent.ask("Which league brings SC Alvorada the most money?").answer == prose
+
+
+def test_a_rule_applied_to_a_graph_amount_cites_both_sources():
+    rule = Claim(text="FIFA Football Agent Regulations, Article 15: an agent of the releasing club may charge at most "
+                      "10% of the transfer compensation, i.e. €5,000,000 on the €50,000,000 received.",
+                 nature="verified", evidence_ids=[AGENT_FEES])
+    agent, _, _, _ = make_agent(
+        [RouteDecision(route="both", entity_names=["SC Alvorada"])],
+        [tool_call("club_pipeline", club_id=7), AIMessage("done"), AgentDraft(answer="x", claims=[rule])],
+        documents=FakeDocuments([FEE_PASSAGE]),
+    )
+    answer = agent.ask("What could an agent of SC Alvorada charge, under the FIFA agent rules, on its sales "
+                       "to the Premier League?")
+    assert answer.removed_claims == [] and len(answer.claims) == 1
+    assert AGENT_FEES in answer.claims[0].evidence_ids and "Competition:GB1" in answer.claims[0].evidence_ids
+
+
+def test_a_graph_amount_restated_as_a_rule_is_still_removed():
+    rule = Claim(text="FIFA Football Agent Regulations, Article 15 caps the fee at €50,000,000.", nature="verified",
+                 evidence_ids=[AGENT_FEES])
+    agent, _, _, _ = make_agent(
+        [RouteDecision(route="both", entity_names=["SC Alvorada"])],
+        [tool_call("club_pipeline", club_id=7), AIMessage("done"), AgentDraft(answer="x", claims=[rule])],
+        documents=FakeDocuments([FEE_PASSAGE]),
+    )
+    answer = agent.ask("What is the agent fee cap under the FIFA rules for SC Alvorada's sales?")
+    assert answer.claims == [] and answer.removed_claims[0].evidence_ids == [AGENT_FEES]
+
+
+def test_a_rule_applied_to_an_amount_of_the_question_is_accepted():
+    rule = Claim(text="FIFA Football Agent Regulations, Article 15: at most 10% of the transfer compensation, "
+                      "i.e. €3,000,000 on a €30,000,000 transfer.", nature="verified", evidence_ids=[AGENT_FEES])
+    wrong = Claim(text="FIFA Football Agent Regulations, Article 15: at most €4,000,000 on a €30,000,000 transfer.",
+                  nature="verified", evidence_ids=[AGENT_FEES])
+    agent, _, _, _ = make_agent([RouteDecision(route="documents")],
+                                [AgentDraft(answer="x", claims=[rule, wrong])], documents=FakeDocuments([FEE_PASSAGE]))
+    answer = agent.ask("How much can the selling club's agent charge on a €30M transfer?")
+    assert answer.claims == [rule] and answer.removed_claims[0].text == wrong.text
+
+
+def test_out_of_bounds_limits_are_clamped_instead_of_failing():
+    agent, _, _, _ = make_agent()
+    result = agent.tools.run("club_pipeline", {"club_id": 7, "limit": 100})
+    assert result.error is None and result.data["total_transfers"] == 4
+
+
+def test_neighbouring_passages_are_marked_as_context():
+    neighbour = dict(PASSAGES[1], context_of="fifa_rstp_2025#article-5")
+    agent, _, _, _ = make_agent(documents=FakeDocuments([PASSAGES[0], neighbour]))
+    passages = agent.tools.run(DOCUMENT_TOOL, {"query": "registration", "k": 5}).data["passages"]
+    assert passages[1]["context_of"] == ARTICLE_5 and "context_of" not in passages[0]
+
+
+def test_claim_accepts_common_key_variants():
+    """A writer that says `claim`/`evidence` instead of `text`/`evidence_ids` must not lose the answer."""
+    from app.models.agent import Claim  # pylint: disable=import-outside-toplevel
+
+    claim = Claim.model_validate({"claim": "Three clubs per season.", "evidence": "Doc:rstp#article-5"})
+    assert claim.text == "Three clubs per season."
+    assert claim.evidence_ids == ["Doc:rstp#article-5"]
+    assert claim.nature == "verified"

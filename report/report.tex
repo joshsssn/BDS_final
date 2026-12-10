@@ -16,6 +16,11 @@
 \newcommand{\sect}[1]{\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
 \newcommand{\subsect}[1]{\vspace{2pt}{\bfseries #1}\par}
 \newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\cls}[1]{\textsf{#1}}
+\newcommand{\q}[1]{\textbf{#1}}
+% Every number below comes from report/numbers.tex, written by report/make_numbers.py from the result files.
+% A red ?? marks a result file that does not exist yet.
+\input{numbers.tex}
 
 \begin{document}
 
@@ -23,7 +28,7 @@
 {\LARGE\bfseries Football Scout Assistant}\\[2pt]
 {\large Final report \,·\, Business Data Science, AIDAMS \,·\, Hassan Amraoui}\\[2pt]
 Raphael Hazan \,·\, Nicolas Salapete \,·\, Edouard Souied \,·\, Josh Soussan\\[2pt]
-Demo: \TODO{Space URL} \,·\, Code: \url{https://github.com/joshsssn/BDS_final}
+Demo: \url{https://huggingface.co/spaces/Joshssn/football-scout-assistant} \,·\, Code: \url{https://github.com/joshsssn/BDS_final}
 \end{center}
 
 \sect{1. The business need, and why RAG and fine-tuning}
@@ -45,15 +50,295 @@ and documents with refusals, the labelled headline dataset and fine-tuned classi
 app on Hugging Face and this report.
 
 \sect{2. What we built}
-\TODO{data, pipeline, models, choices}
+\subsect{2.1 Inherited base: the transfer graph and its agent}
+The facts come from \href{https://github.com/dcaribou/transfermarkt-datasets}{transfermarkt-datasets} (CC0, public
+professional statistics only: no salaries or private data), 7 leagues from the 2015/16 season, loaded into a Neo4j graph
+of \NGraphNodes{} nodes and \NGraphRels{} relationships. A LangGraph agent plans at most 6 calls to parameterised tools
+(player search, club selling pipeline, teammate paths, value history, PageRank hubs precomputed with GDS), and a
+\emph{deterministic verifier} drops any claim whose graph ids or figures are not in the tool results. We reuse this
+part as is; it is not what we evaluate as new, but the 20-question test set exercises it end to end.
+
+\subsect{2.2 New: document RAG}
+\textbf{Corpus} (\NDocs{} documents, about \NDocWords{} words, sources and licences in \texttt{data/docs/manifest.csv}):
+the \NDocsReg{} official regulations a scout needs (FIFA Regulations on the Status and Transfer of Players, July 2025;
+FIFA Football Agent Regulations; UEFA Club Licensing and Financial Sustainability Regulations; text extracts, \copyright{} FIFA/UEFA, with their
+official source URL), and \NDocsWiki{} English Wikipedia pages (CC BY-SA) on the 7 leagues, the main clubs, transfer windows, loans,
+the Bosman and Webster rulings, homegrown rules, agents, third-party ownership.
+\textbf{Chunking} follows headings (a regulation article, a Wikipedia section) so that every passage can be cited as
+\texttt{Doc:<doc>\#<section>} and a claim about ``Article 5'' is checked against Article~5; long sections are cut into
+about \ChunkTarget{} words (max \ChunkMax, overlap \ChunkOverlap): \NChunks{} chunks.
+\textbf{Retrieval}: \EmbModel{} (\EmbDim{} dimensions, runs on the CPU of a free Space) fused with BM25
+(score $=\RagDenseWeight\cdot$cosine $+\,(1-\RagDenseWeight)\cdot$BM25), because the small embedding model blurs exact
+terms such as article numbers. A cosine threshold (\RagMinScore, calibrated on the corpus) decides whether any passage is
+relevant at all, and the best hits bring their neighbouring parts of the same article, since a list of limits often
+runs across a cut. No vector database: \NChunks{} vectors fit in memory.
+
+\subsect{2.3 New: router, document verifier and refusals}
+A router (cheap deterministic rules first, then a small LLM) sends a question to the \emph{graph}, the
+\emph{documents}, \emph{both} (e.g.\ a rule applied to a transfer fee) or \emph{none}. Refusals decided by
+rules or by the verifier are fixed text that states the coverage (``our data starts in 2015/16'', ``7 leagues'');
+when the router LLM itself judges a question out of scope, its own one-line reason is shown, and that reason can be
+wrong (FG02, \S3.2). We extended the verifier to documents: a document claim is kept only if the passage it cites was retrieved
+\emph{in this run} and its figures, article numbers and quotes appear in that passage. The LLMs run through OpenRouter:
+\texttt{qwen/qwen3.7-flash} (router, small) and \texttt{openai/gpt-oss-120b} (planner and writer, large). We first
+tried free models, but they were rate-limited upstream (HTTP 429 on \texttt{google/gemma-4-31b-it:free} during
+our tool-calling test), so we used cheap paid models within
+a \$6 OpenRouter key limit. The service returns the answer, kept claims, citations, route, refusal flag and latency; a Gradio app
+(question box, headline box, about/limits tab) runs it in a Docker Space with Neo4j in the same container, restoring
+the graph from a dump we host as a Hugging Face dataset.
+
+\subsect{2.4 New: the labelled headline dataset}
+\textbf{First pool.} We collected \NRawRss{} headlines from live football news feeds (BBC, Guardian, Sky Sports, Daily
+Mail, \dots) in December 2026 and annotated a random \NAnnotRss. Almost all were \cls{not\_transfer}:
+only \NLabRssConfirmed{} \cls{confirmed} and \NLabRssDenied{} \cls{denied\_collapsed} (table below). December is not a
+transfer window, and a 4-class model cannot learn a class from \NLabRssDenied{} examples.
+\textbf{Targeted sample.} We therefore added \NLabArch{} headlines from Internet Archive (Wayback Machine) snapshots of the
+BBC, Sky Sports and Daily Mail football RSS feeds during the 2023--2025 transfer windows, using keyword cues to oversample
+transfer stories (the Guardian Open Platform \emph{test} key, our first option for archives, returned HTTP 401).
+\textbf{Excluded sources.} Part of the first live pool most likely came through the GDELT index (named in the
+proposal) in our first collection run; we could not trace those headlines to a feed we read, and since three of those
+publishers (talkSPORT, Football365, TEAMtalk) disallow generic crawlers in their robots.txt, we excluded all their
+headlines (\NExcludedRaw{} collected, \NExcluded{} of them already annotated). \textbf{Terms.} Headlines were read from public RSS feeds whose URLs
+robots.txt allows (no page scraping); we publish only headline, URL, source, date and label, never article text (raw feed snapshots stay local). Several
+publishers (BBC, Guardian, Daily Mail) reserve text-and-data mining and AI training in their robots.txt, so the dataset
+is shared in our public course repository only for this non-commercial project, not for reuse.
+\textbf{Annotation.} Following our protocol (\texttt{data/headlines/ANNOTATION.md}), two independent LLM
+annotators (Claude models run as separate agents; B was told to work sceptically) labelled every headline; on the \NLabelled{} headlines kept in the dataset they agreed on \AnnAgree{} (Cohen's
+$\kappa=\AnnKappa$), and an LLM adjudicator settled their \NDisagree{} disagreements (\NDropped{} non-football items dropped). Guidelines settle ambiguous cases, e.g.\ a
+rejected bid stays \cls{rumour} because the negotiation is still open. Before the human check, an AI assistant
+pre-reviewed the \HcAiReviewed{} adjudications against these guidelines and flagged \HcAiFlagged{} as inconsistent (only a
+suggestion: the human label alone is applied). A human then checked \HcReviewed{} labels (sheet \texttt{data/headlines/human\_check.csv}, result in
+\texttt{human\_check\_summary.json}): all
+\HcDisagree{} disagreements plus a stratified sample of \HcSample{} (\HcSampleNot{} \cls{not\_transfer}, \HcSampleRumour{}
+\cls{rumour}, \HcSampleConfirmed{} \cls{confirmed}, \HcSampleDenied{} \cls{denied\_collapsed}, i.e.\ every remaining
+denied headline); \HcCorrected{} labels were changed (\HcCorrectedDisagree{} among the disagreements, \HcCorrectedSample{}
+in the sample). High agreement between two models of the same family is \emph{not} proof of correct labels: they can
+share a bias, which is why the human check and a baseline from another model family (Qwen) matter.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Sample (labelled headlines) & total & \cls{rumour} & \cls{confirmed} & \cls{denied\_coll.} & \cls{not\_transfer} \\
+\midrule
+\RowsLabelCounts
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsect{2.5 New: the fine-tuned classifier and its baselines}
+\texttt{distilbert-base-uncased} with a 4-way head, fine-tuned on the \NTrain{} training headlines (stratified 80/20
+split, seed 42, no duplicate across splits); max length \TrainMaxLen{} tokens, batch \TrainBatch, AdamW lr \TrainLr,
+at most \TrainEpochs{} epochs, class-weighted cross-entropy (the classes are very imbalanced), early stopping on the
+macro-F1 of a 10\,\% validation split carved out of train (best epoch \TrainBestEpoch, \TrainSeconds{}\,s on a laptop
+\TrainGpu). The test set is never used for training or selection. Because one split of this size is noisy, the
+main evaluation repeats this exact procedure in a stratified \ClfCvK-fold cross-validation over all \ClfCvN{}
+headlines (\S3.1). Baselines, scored on the same headlines:
+(a) \emph{zero-shot}: a raw base model has no classification head, so the ``base model'' is the MNLI-tuned DistilBERT
+(\texttt{typeform/distilbert-base-uncased-mnli}) scoring one hypothesis per class; (b) a \emph{plain LLM prompt}
+(\texttt{qwen/qwen3.7-flash}, the 4 definitions and 25 headlines per call, JSON answer). The model and its card are on
+the Hub (\href{https://huggingface.co/Joshssn/football-transfer-headline-classifier}{Joshssn/football-transfer-headline-classifier}),
+and the news import of the graph now skips headlines the classifier labels \cls{not\_transfer} before the costly LLM
+rumour extraction.
+\textbf{Caveat on the test mix.} The dataset mixes both samples, so it has far more transfer stories than a real
+feed. On the random-RSS part of the single test split alone (\ClfNRss{} headlines, only \NTestRssConfirmed{}
+\cls{confirmed} and \NTestRssDenied{} \cls{denied}), macro-F1 is \ClfFtRssMF{} (fine-tuned) and \ClfLlmRssMF{} (LLM):
+a sanity check, not a precise number.
 
 \sect{3. Results}
-\TODO{numbers, examples that work and fail}
+\subsect{3.1 Headline classifier}
+\begin{center}\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\ClfCvK-fold CV, mean {\scriptsize$\pm$sd}} & \multicolumn{4}{c}{F1 per class, mean {\scriptsize$\pm$sd} ($n=$\NLabRumour/\NLabConfirmed/\NLabDenied/\NLabNot)} & One split \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-7}\cmidrule(l){8-8}
+System & Acc. & Macro-F1 & \cls{rumour} & \cls{confirmed} & \cls{denied} & \cls{not\_tr.} & Macro-F1 \\
+\midrule
+\RowsClassifierCv
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\begin{minipage}[t]{0.62\textwidth}
+\vspace{0pt}\textbf{Protocol.} Stratified \ClfCvK-fold cross-validation over all \ClfCvN{} labelled headlines (seed 42):
+each headline is held out once; the fine-tuned model is retrained on each fold with the procedure of \S2.5
+(early stopping on a split of the training folds only), the baselines need no training. The last column is the single
+held-out split (\NTest{} headlines) used by the demo and the model card: on a split of this size macro-F1 varies a lot (the fine-tuned model scores \ClfFtCvMFMin{} to
+\ClfFtCvMFMax{} across the \ClfCvK{} folds), so it is only a secondary number.
+\textbf{What works.} Fine-tuning turns a useless zero-shot model (macro-F1 \ClfZsCvMF: the NLI hypotheses fire on
+any football headline) into a usable filter (\ClfFtCvMF). \textbf{But the plain LLM prompt is more accurate}: the
+fine-tuned model is \ClfCvFtVsLlm{} it in macro-F1 (\ClfFtCvMF{} vs \ClfLlmCvMF), a gap of \ClfCvGap{},
+\ClfCvGapVsSd{} the fold-to-fold sd, and the prompt wins on \ClfCvLlmWins{} folds. Per class the fine-tuned model is
+\ClfCvFtVsLlmRumour{} it on \cls{rumour} (\ClfFtCvFRumour{} vs \ClfLlmCvFRumour), \ClfCvFtVsLlmConfirmed{} it on
+\cls{confirmed} (\ClfFtCvFConfirmed{} vs \ClfLlmCvFConfirmed) and \ClfCvFtVsLlmNot{} it on \cls{not\_transfer}
+(\ClfFtCvFNot{} vs \ClfLlmCvFNot), three gaps of the order of one sd; most of the difference is
+\cls{denied\_collapsed} (\ClfFtCvFDenied{} vs \ClfLlmCvFDenied), which has only \ClfCvNDeniedFold{} headlines per
+fold, so its F1 is also the least stable (sd \ClfFtCvFDeniedSd{} and \ClfLlmCvFDeniedSd).
+The value of the fine-tuned model is therefore cost, latency and independence, not accuracy: as the feed filter it
+runs on a CPU, locally or in the Space, for free, with no network and the same output for the same input, while the
+prompt needs paid API calls (\ClfLlmSeconds\,s for \ClfLlmRequested{} uncached headlines, in batches of 25).
+\end{minipage}\hfill
+\begin{minipage}[t]{0.35\textwidth}\vspace{0pt}\centering
+\includegraphics[width=\textwidth]{../results/classifier/confusion_finetuned.png}\\[-2pt]
+{\footnotesize Fine-tuned model on the single held-out split (rows gold, columns predicted).}
+\end{minipage}
+
+\textbf{What fails, and why.} Pooled over the folds, the fine-tuned model's main confusions are
+\cls{denied\_collapsed}$\to$\cls{rumour} (\CmCvFtDenRum{} of \NLabDenied), \cls{not\_transfer}$\to$\cls{rumour}
+(\CmCvFtNotRum) and \cls{rumour}$\to$\cls{not\_transfer} (\CmCvFtRumNot). Examples from the single split
+(\ClfFtErrors{} errors): (1) dead deals read as open ones: ``Man United `REJECT Napoli's \pounds40m offer' for
+Alejandro Garnacho as Serie A leaders `turn attention to other targets'\,'' and ``Kurt Zouma's surprise switch to
+Shabab Al-Ahli COLLAPSES after West Ham defender failed a medical'' are \cls{denied\_collapsed} but predicted
+\cls{rumour}, while ``Declan Rice is prepared to snub a move to Bayern Munich \dots'' goes the other way: with so few
+\cls{denied\_collapsed} examples the model has not learned our convention (a rejected bid ends the deal only when the
+buyer walks away). (2) \cls{not\_transfer}$\to$\cls{rumour}: opinion pieces (``Rio Ferdinand tells Man United NOT to
+sign Benjamin Sesko \dots'') and coaching moves (``Leicester City are `considering Ruud van Nistelrooy' \dots'', a
+manager, hence \cls{not\_transfer} in our guidelines) use transfer vocabulary without a player move. (3) Some are
+plain misses (``Aston Villa complete \pounds50m deal for Everton's Onana'' predicted \cls{rumour}) or borderline
+labels (``Arsenal `shocked by William Saliba's wage demands amid PSG interest'\,'', gold \cls{rumour}, predicted
+\cls{not\_transfer}). The LLM prompt also turns some \cls{not\_transfer} headlines into transfers (\CmCvLlmNotRum{} as \cls{rumour},
+\CmCvLlmNotConf{} as \cls{confirmed}, pooled; about as often as the fine-tuned model), but its distinctive error is reading
+\CmCvLlmRumDen{} rumours as \cls{denied\_collapsed} (fine-tuned: \CmCvFtRumDen): without our examples it does not
+share all our annotation conventions. In the demo, even explicit wording can fail: ``Real Madrid deny reports of bid
+for Erling Haaland'' and ``Barcelona deal for Nico Williams collapses as Athletic winger signs new contract'' both come
+out \cls{rumour}; with so few \cls{denied\_collapsed} examples the model has not learned the deny/collapse cues.
+
+\subsect{3.2 The assistant (GraphRAG + document RAG)}
+\textbf{Protocol.} 20 questions on the real data, written with expected answers verified by Cypher or by locating the
+passage (7 graph, 7 documents, 1 both, 5 with no answer in our data: before 2015, a league outside the 7, a salary, a
+future event, an absent topic). Scoring is deterministic and strict: a correct answer must contain every
+\emph{must-include} fact (exact figures, whole words), correct citations must include the expected graph ids or
+documents, and a no-answer question must be refused. \textbf{v1} is the first run. We read every failure and made
+\emph{generic} fixes (no question-specific rule): retry the writer once when it returns no claim although the tools
+returned data; attach the entity ids to the claims; keep exact figures in the summary; add neighbouring chunks; accept
+a ``rule applied to a figure'' claim (10\,\% of a graph fee) when both the percentage and the fee are in the evidence.
+\textbf{v2} reruns the same 20 questions, so \emph{it is measured on the questions that guided the fixes and is
+optimistic}. A teammate who had not seen the fixes then wrote a \textbf{fresh set} of 10 questions (4 graph, 3
+documents, 3 no-answer; other leagues, rules and shapes), never used for tuning: \emph{it is the fairer number}.
+\textbf{Transparency:} the first v2 and fresh runs revealed a crash (\RagVTwoPreErrors{} of 20 and \RagFreshPreErrors{} of 10 questions errored, see below). We fixed it
+generically and re-ran both sets, so the crash fix was made \emph{after} seeing the fresh set; the table shows both
+runs, and ``fresh before crash fix'' is the only number fully untouched by our tuning.
+
+\begin{center}\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& v1 & v2 before & v2 final & Fresh before & Fresh final \\
+& (20 q.) & crash fix & (20 q.) & crash fix & (10 q.) \\
+\midrule
+Correct answers, all & \RagVOneAns{} (\RagVOneAnsPct) & \RagVTwoPreAns{} (\RagVTwoPreAnsPct) & \RagVTwoAns{} (\RagVTwoAnsPct) & \RagFreshPreAns{} (\RagFreshPreAnsPct) & \RagFreshAns{} (\RagFreshAnsPct) \\
+\quad graph & \RagVOneAnsGraph & \RagVTwoPreAnsGraph & \RagVTwoAnsGraph & \RagFreshPreAnsGraph & \RagFreshAnsGraph \\
+\quad documents & \RagVOneAnsDocs & \RagVTwoPreAnsDocs & \RagVTwoAnsDocs & \RagFreshPreAnsDocs & \RagFreshAnsDocs \\
+\quad both & \RagVOneAnsBoth & \RagVTwoPreAnsBoth & \RagVTwoAnsBoth & \RagFreshPreAnsBoth & \RagFreshAnsBoth \\
+\quad no answer (refused) & \RagVOneAnsNone & \RagVTwoPreAnsNone & \RagVTwoAnsNone & \RagFreshPreAnsNone & \RagFreshAnsNone \\
+Correct citations & \RagVOneCit & \RagVTwoPreCit & \RagVTwoCit & \RagFreshPreCit & \RagFreshCit \\
+Correct refusal decisions & \RagVOneRef & \RagVTwoPreRef & \RagVTwoRef & \RagFreshPreRef & \RagFreshRef \\
+Crashed (no answer) & \RagVOneErrors & \RagVTwoPreErrors & \RagVTwoErrors & \RagFreshPreErrors & \RagFreshErrors \\
+Latency p50 / p95 (s) & \RagVOneLatMed{}\,/\,\RagVOneLatHigh & \RagVTwoPreLatMed{}\,/\,\RagVTwoPreLatHigh & \RagVTwoLatMed{}\,/\,\RagVTwoLatHigh & \RagFreshPreLatMed{}\,/\,\RagFreshPreLatHigh & \RagFreshLatMed{}\,/\,\RagFreshLatHigh \\
+\bottomrule
+\end{tabular}
+\end{center}
+Retrieval alone is not the bottleneck: run without the LLM on the document-backed questions, the retriever puts the
+expected document in the top~5 for \RagVTwoPreRetDoc{} and the expected passage for \RagVTwoPreRetPassage. The failures are in what the LLM writes and in what
+our verifier and scorer accept. Latency is dominated by the large writer model and the tool loop; refusals decided by rules need no LLM call and
+are immediate.
+
+\textbf{Examples that work.} \q{G03} ``Through which teammates is Messi connected to Haaland?'' needs a two-hop path:
+the teammate-path tool returns Achraf Hakimi (PSG, then Dortmund) with the three player ids; chunk retrieval could not
+do this. \q{D07} (after the fixes) answers 70\,\% citing \texttt{Doc:uefa\_clfs\_2026\#article-94}. \q{B01} (after
+the fixes) combines both sources: Neymar's \texteuro222M transfer from the graph and the 10\,\% cap of Article 15 for the
+agent of the selling club, i.e.\ \texteuro22.2M. \q{N01} ``What fee did Real Madrid pay Tottenham in 2013?'' is refused
+before any LLM call with ``our transfer records start with the 2015/16 season'', the behaviour the proposal promised.
+
+\textbf{Examples that fail, and why.}
+\begin{itemize}
+  \item \q{G05} PageRank hubs and \q{D07} squad cost ratio (v1, refused): the tool \emph{did} return the hubs and the
+        retriever the UEFA passages, but the writer returned an empty claim list, and with no claim our verifier
+        refuses. Safe, but useless. The writer retry fixed both (v2 final: G05 \qstatus{VTwo}{G05}, D07 \qstatus{VTwo}{D07}).
+  \item \q{G02} Benfica. v1: the claim with \texteuro419.5M was kept, but the short summary the writer composed dropped
+        the figure, and the scorer reads the answer text. v2 final (\qstatus{VTwo}{G02}): the figure is there, but the
+        answer says Benfica ``most often sells to the Premier League (22 transfers)'', whereas Liga Portugal has more
+        (31). Every figure in that sentence is in the tool result, so our verifier, which checks ids and figures but not
+        comparisons (``most often''), let a false statement through. \q{D06} agent fee caps (v1: \qstatus{VOne}{D06}; v2 final:
+        \qstatus{VTwo}{D06}): the v1 writer summarised ``caps depend on who the agent represents'' without the
+        5\,\%/3\,\%/10\,\% figures it had retrieved. In the live demo a similar question got a cited answer that
+        mixed up the cells of the fee table (``6\,\% if the agent also represents the engaging entity''; the
+        regulation gives 10\,\%, and 6\,\% only above USD 200,000): the table is flattened to text when chunked, and
+        our verifier passes it because 6\,\% is in the passage.
+  \item \q{B01} (v1): the correct claim ``10\,\% of \texteuro222M = \texteuro22.2M'' was \emph{removed by our own
+        verifier}, because \texteuro22.2M is not written in the regulation; a computed figure is not a quoted one. The
+        fix accepts a result derived from a percentage and a figure both present in the evidence.
+  \item \q{N03} Mbappé's salary (v2 before crash fix: \qstatus{VTwoPre}{N03}; final: \qstatus{VTwo}{N03}): refused in
+        v1, but in that v2 run the agent answered that his player record has no salary value (null). In substance it
+        revealed no salary, yet it did not raise the refusal flag, so by our protocol it is a failed refusal: the
+        question asks for private data we do not hold, and the right behaviour is to say so. It may be a side
+        effect of the writer retry (asked again because it had returned no claim), or just sampling: in the final run
+        it was refused again. Either way, a fix for one failure can open the door to another.
+  \item \q{D03} loans (fails in every run): the answer gives the six-loan limit and the duration correctly but never the
+        limit of three loans to or from one specific club. That rule sits in the next part of Article 10, which the
+        answer does not cite; the trace does not tell whether it was missing from the context or left out by the writer.
+        \q{D04} Bosman missed the year 1995 in v1 (\qstatus{VOne}{D04}) and gave it in v2 final (\qstatus{VTwo}{D04}).
+  \item \textbf{Crash} (first v2 and fresh runs: D01 \qstatus{VTwoPre}{D01}, D05 \qstatus{VTwoPre}{D05}, FG04
+        \qstatus{FreshPre}{FG04}): the large writer returned claims with the key \texttt{claim} instead of \texttt{text};
+        the Pydantic validation of the draft failed and the question errored, so the user got nothing. Generic fix:
+        the claim schema accepts common key variants (\texttt{claim}/\texttt{statement}, \texttt{evidence}/\texttt{citations};
+        the verifier still checks the content) and the writer retries once on a malformed draft, then falls back to an
+        empty draft, i.e.\ a refusal rather than an error.
+  \item Fresh set: \q{FG02} ``Which league spent the most in 2023-24?'' was refused in both runs
+        (\qstatus{FreshPre}{FG02} / \qstatus{Fresh}{FG02}) without a single tool call: the small router model judged it
+        outside the data (route \emph{none}); in the final run its refusal even gave a wrong reason (``graph data
+        limited to the 2015/16 season''). The data is there, but no tool aggregates by league and season, and the
+        router does not know that the planner could write a Cypher query for it.
+        \q{FD02} (agent and minors) gave the right rule both times, but the first run wrote ``six-month period''
+        and our scorer looked for ``six months'' or ``6 months'' (\qstatus{FreshPre}{FD02}, then
+        \qstatus{Fresh}{FD02}): a false negative of our scorer, and a reminder that the same question can pass or fail
+        from one run to the next because the LLM's wording varies.
+\end{itemize}
+\textbf{Reading the numbers.} The v1$\to$v2 gain is measured on the questions the fixes were designed on, so it
+overstates the real improvement. The fresh set, never used for tuning, gives \RagFreshPreAns{} before the crash fix and
+\RagFreshAns{} after it (that fix was made after seeing the fresh run, so the second number is slightly optimistic too).
+On it, \RagFreshPreAnsNone{} then \RagFreshAnsNone{} no-answer questions were refused, and the open weakness is questions that need an aggregation no tool
+offers. With 10--20 questions one question is 5--10 points, and the same question can flip between runs: these are
+indications, not precise rates. The LLMs are sampled, so the same question can change outcome between runs for reasons
+unrelated to any fix: N03 (salary) was refused in v1 and in v2 final but answered ``no salary value in the data'' in the
+run in between, FD02 failed then passed, and FG02 refused with a different text. Differences of one or two questions
+between columns are within this noise.
 
 \sect{4. What we would do next}
-\TODO{next steps}
+\begin{itemize}
+  \item \textbf{Data for the rare classes:} collect more \cls{denied\_collapsed} and \cls{confirmed} headlines from
+        transfer windows in their natural proportion, and label a larger share by hand (two humans, measured
+        agreement) instead of trusting LLM annotators of one family; rebuild the dataset on publishers without a
+        text-and-data-mining reservation (e.g.\ Sky Sports); repeat the cross-validation over several seeds.
+  \item \textbf{Coverage and robustness:} a generic aggregation tool (by league, season, club) with a validated Cypher
+        template (FG02); schema-constrained decoding for the writer; test the agent with recorded real LLM outputs, not only a fake LLM.
+  \item \textbf{Retrieval and evaluation:} a cross-encoder reranker; a larger test set with paraphrases of each
+        question and adversarial no-answer questions (plausible but uncovered players, leagues, dates), scored also by a
+        human or an LLM judge next to the strict deterministic score.
+  \item \textbf{Latency:} cache tool results and answers, use the small model for the writer when the evidence is
+        short, and stream the answer in the app.
+\end{itemize}
 
 \sect{5. Where AI tools helped, and where they were wrong}
-\TODO{AI tools note}
+We used Claude Code, often as several agents in parallel, for code, data collection, labelling and review.
+\textbf{It helped} with speed (parallel builds of the RAG, the classifier and the Space); independent review agents
+caught real bugs, and an AI pre-review of the adjudicated labels spotted guideline inconsistencies between them
+(opinion pieces labelled \cls{rumour} in one place and \cls{not\_transfer} in another, one rejected offer labelled
+\cls{denied\_collapsed} while others were \cls{rumour}). \textbf{It was wrong} in ways we had to catch: (1) a fix agent put expected answers of our test set
+(the 10\,\% fee on a \texteuro222M transfer, the 5\,\%/3\,\% fee caps) into the writer prompt as ``examples'', i.e.\
+overfitting the test set; an independent review agent caught it and we removed them; (2) a collection agent spent 45
+minutes polishing instead of returning its result; (3) an agent rebuilt the annotator columns ``by eye'' instead of
+from the raw outputs, and we rebuilt them exactly; (4) the AI did not anticipate that December feeds carry almost
+no transfer news, so our first pool was nearly all \cls{not\_transfer}; (5) the free OpenRouter models it chose refused our requests (HTTP 429) in testing, so the demo could have failed
+while being tested; we switched to cheap paid models; (6) the unit tests missed the crash described above (the
+writer sometimes named a field \texttt{claim} instead of \texttt{text}), because their fake LLM always used the right
+name: the same tool wrote the code and the tests, with the same blind spot, and only the evaluation with the real LLM
+revealed it. Finally, our labels come from two Claude annotators: their high agreement only shows they agree, not that
+they are right, since models of one family can share biases. The human check (\HcReviewed{} headlines) and a baseline
+from another family (Qwen) reduce this risk, but only partly.
+
+\vspace{2pt}
+{\small\textbf{Who did what.} Raphael Hazan: document corpus and test sets. Nicolas Salapete: Gradio app and Hugging
+Face Space. Edouard Souied: headline collection, labelling and fine-tuning. Josh Soussan: GraphRAG and document RAG.
+All: evaluation, notebook (\texttt{bds\_final.ipynb}) and this report.}
 
 \end{document}

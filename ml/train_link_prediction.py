@@ -1,4 +1,4 @@
-"""Train and evaluate the club-to-club link-prediction model. Owner: C.
+"""Train and evaluate the club-to-club link-prediction model.
 
 Run with `python -m ml.train_link_prediction` (`--no-write` to skip Neo4j).
 
@@ -60,7 +60,7 @@ TOP_K = (50, 100)
 LINKS_PER_CLUB = 5
 MOVES_PER_PLAYER = 3
 BATCH_SIZE = 5000
-WRITE_TIMEOUT_S = 600.0  # writing thousands of relationships can exceed the 10 s limit of the API
+WRITE_TIMEOUT_S = 600.0  # writing thousands of relationships can exceed the default 10 s query timeout
 
 DELETE_OLD = """
 MATCH ()-[r:PREDICTED_LINK|PREDICTED_MOVE]->()

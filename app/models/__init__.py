@@ -1,4 +1,4 @@
-"""Pydantic models: the request and response contract of the API.
+"""Pydantic models returned by the services and the agent.
 
-Rule for everyone: you may ADD optional fields to a model you use, never rename or remove one.
+Rule: you may ADD optional fields to a model, never rename or remove one (tools, tests and cached results read them).
 """

@@ -1,4 +1,4 @@
-"""Tests of the LangGraph agent with the scripted fake model and fake services (no network). Owner: D."""
+"""Tests of the LangGraph agent with the scripted fake model and fake services (no network)."""
 
 from datetime import date
 
@@ -83,7 +83,7 @@ class FakePlayers:
         ]
 
     def teammate_path(self, from_id, to_id, max_hops=6):
-        """Not written yet by B."""
+        """Not needed by these tests."""
         raise NotImplementedError
 
 
@@ -115,7 +115,7 @@ class FakeGds:
                               model_version="fixture")][:limit]
 
     def similar_players(self, player_id, k=10):
-        """Not written yet by C."""
+        """Not needed by these tests."""
         raise NotImplementedError
 
 
@@ -307,15 +307,6 @@ def test_search_tool_adds_ages_and_evidence():
     assert [row["age"] for row in result.data["players"]] == [22, 21]
     assert result.evidence_ids == ["Player:5", "Player:14", "Club:7", "Club:2"]
     assert tools.run("nope", {}).error and tools.run("value_trend", {"player_id": "x"}).error
-
-
-def test_api_answers_with_the_fake_provider(api_no_db):
-    response = api_no_db.post("/api/agent/ask", json={"question": "Which bookmaker has the best odds?"})
-    assert response.status_code == 200 and response.json()["refused"]
-    response = api_no_db.post("/api/agent/ask", json={"question": "Which clubs sell the most players?"})
-    body = response.json()
-    # The fake writer returns no claim: the verifier answers with the fixed "not in our data" refusal (BDS).
-    assert response.status_code == 200 and body["refused"] and body["claims"] == []
 
 
 # ---------- helpers ----------
@@ -515,37 +506,6 @@ def test_numbers_of_driver_dates_are_known_to_the_verifier():
     assert {2022.0, 7.0, 15.0, 2024.0, 1.0, 5.0} <= known
 
 
-def test_agent_requires_the_api_key_when_switched_on(api_no_db, monkeypatch):
-    from app.config import get_settings  # pylint: disable=import-outside-toplevel
-
-    question = {"question": "Which bookmaker has the best odds?"}
-    monkeypatch.setenv("AGENT_REQUIRE_API_KEY", "false")
-    assert api_no_db.post("/api/agent/ask", json=question).status_code == 200
-    monkeypatch.setenv("AGENT_REQUIRE_API_KEY", "true")
-    monkeypatch.setenv("API_KEY", "test-d-secret")
-    get_settings.cache_clear()
-    try:
-        assert api_no_db.post("/api/agent/ask", json=question).status_code == 401
-        assert api_no_db.post("/api/agent/ask", json=question, headers={"X-API-Key": "wrong"}).status_code == 401
-        response = api_no_db.post("/api/agent/ask", json=question, headers={"X-API-Key": "test-d-secret"})
-        assert response.status_code == 200 and response.json()["refused"]
-    finally:
-        get_settings.cache_clear()
-
-
-def test_switch_on_without_server_key_fails_closed(api_no_db, monkeypatch):
-    from app.config import get_settings  # pylint: disable=import-outside-toplevel
-
-    monkeypatch.setenv("AGENT_REQUIRE_API_KEY", "true")
-    monkeypatch.setenv("API_KEY", "")
-    get_settings.cache_clear()
-    try:
-        response = api_no_db.post("/api/agent/ask", json={"question": "Which bookmaker has the best odds?"})
-        assert response.status_code == 503
-    finally:
-        get_settings.cache_clear()
-
-
 def test_planning_stops_at_the_time_budget(monkeypatch):
     import app.agent.graph as graph_module  # pylint: disable=import-outside-toplevel
 
@@ -555,8 +515,9 @@ def test_planning_stops_at_the_time_budget(monkeypatch):
         [tool_call("value_trend", player_id=1), tool_call("value_trend", player_id=1), AgentDraft()],
     )
     answer = agent.ask("How did player 1's value evolve?")
-    # The first round of tools always runs; the second request comes after the budget and goes to the writer.
-    assert [step.tool for step in answer.trace] == ["value_trend"] and len(large.calls) == 3
+    # The first round of tools always runs; the second request comes after the budget and goes to the writer
+    # (planner, planner, writer, and one writer retry because the scripted draft has no claim).
+    assert [step.tool for step in answer.trace] == ["value_trend"] and len(large.calls) == 4
 
 
 class GdsWithScores(FakeGds):

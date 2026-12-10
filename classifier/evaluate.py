@@ -32,7 +32,7 @@ from typing import Any
 
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support
 
-from classifier.data import LABELS, MODEL_DIR, RESULTS_DIR, read_split, write_csv
+from classifier.data import LABELS, MODEL_DIR, RESULTS_DIR, read_split, rel_to_root, write_csv
 
 SYSTEMS = ("finetuned", "zeroshot", "llm")
 SYSTEM_NAMES = {
@@ -130,6 +130,9 @@ def _markdown(metrics: dict[str, Any], errors: list[dict[str, str]], notes: list
         f"| {SYSTEM_NAMES[s]} | {metrics['systems'][s]['accuracy']:.3f} | {metrics['systems'][s]['macro_f1']:.3f} |"
         for s in systems
     ]
+    lines += ["", ("One split of this size is noisy (the fine-tuned macro-F1 varies by several points from one CV "
+                   "fold to another, see the per-fold table): the main result is the 5-fold cross-validation in "
+                   "[`cv_README.md`](cv_README.md) (`python -m classifier.cross_validate`).")]
     lines += ["", "## Per-class F1", "", "| Class | " + " | ".join(SYSTEM_NAMES[s] for s in systems) + " |",
               "|---|" + "---:|" * len(systems)]
     for label in LABELS:
@@ -172,7 +175,7 @@ def evaluate(  # pylint: disable=too-many-locals
         source = model or str(MODEL_DIR)
         classifier = load_classifier(source)
         preds["finetuned"] = [r["label"] for r in classifier.classify([row["headline"] for row in rows])]
-        notes.append(f"Fine-tuned model loaded from `{source}`.")
+        notes.append(f"Fine-tuned model loaded from `{rel_to_root(source) if Path(source).exists() else source}`.")
     for system in ("zeroshot", "llm"):
         path = results_dir / f"predictions_{system}.csv"
         if not path.exists():
