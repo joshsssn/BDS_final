@@ -4,15 +4,11 @@ from fastapi import APIRouter, Depends, Security
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.agent.graph import ScoutAgent
-from app.agent.tools import ToolBox
+from app.agent.service import build_toolbox, document_search
 from app.config import Settings, get_settings
 from app.database.neo4j import Neo4jClient, get_db
 from app.models.agent import AgentAnswer, AgentQuestion
 from app.security import api_key_header, require_api_key
-from app.services.clubs import ClubService
-from app.services.gds import GdsService
-from app.services.players import PlayerService
-from app.services.rumours import RumourService
 
 router = APIRouter(prefix="/api/agent", tags=["agent"])
 
@@ -39,9 +35,8 @@ def agent_api_key(
 
 
 def get_agent(db: Neo4jClient = Depends(get_db)) -> ScoutAgent:
-    """Build the agent and its tools for one request."""
-    tools = ToolBox(PlayerService(db), ClubService(db), GdsService(db), RumourService(db))
-    return ScoutAgent(tools)
+    """Build the agent and its tools for one request: graph tools, plus the document search when its index exists."""
+    return ScoutAgent(build_toolbox(db, document_search()))
 
 
 @router.post("/ask", response_model=AgentAnswer, dependencies=[Depends(agent_api_key)])

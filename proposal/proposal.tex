@@ -1,0 +1,96 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.6cm,top=1.3cm,bottom=1.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\pagestyle{empty}
+\newcommand{\sect}[1]{\vspace{4pt}{\large\bfseries #1}\par\vspace{1pt}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Football Scout Assistant}\\[2pt]
+{\large Project proposal \,·\, Business Data Science, AIDAMS \,·\, Hassan Amraoui}\\[2pt]
+Raphael Hazan \,·\, Nicolas Salapete \,·\, Edouard Souied \,·\, Josh Soussan\\[2pt]
+\textbf{Approach: GraphRAG + document RAG, and fine-tuning}
+\end{center}
+
+\sect{The need}
+Scouts and club analysts answer the same questions every transfer window: which players fit a profile and budget,
+where a club usually sells, what the rules allow (loans, registration windows, agent fees), and which press reports
+are real moves rather than gossip. Today this means searching Transfermarkt, rulebooks and dozens of news feeds by
+hand. Our assistant answers these questions in seconds, cites its sources, and says so when the answer is not in its
+data. It also tags incoming transfer headlines automatically, so analysts read only what matters.
+
+\sect{Data sources (all public and shareable)}
+\begin{itemize}
+  \item \textbf{Facts:} \href{https://github.com/dcaribou/transfermarkt-datasets}{transfermarkt-datasets} (CC0):
+        players, clubs, transfers and market values for 7 European leagues since 2015, loaded into a Neo4j graph.
+  \item \textbf{Documents for RAG ($\geq$ 35):} FIFA Regulations on the Status and Transfer of Players, FIFA Football
+        Agent Regulations, UEFA Club Licensing and Financial Sustainability Regulations, and English Wikipedia pages
+        (CC BY-SA) on the 7 leagues, transfer windows, loans, the Bosman ruling, homegrown rules and the main clubs.
+  \item \textbf{Labelled texts for fine-tuning ($\geq$ 600):} transfer headlines from the Guardian, BBC Sport and Sky
+        Sports RSS feeds and the GDELT API. We label them ourselves (LLM pre-label, then checked by hand) into
+        4 classes: \emph{rumour}, \emph{confirmed}, \emph{denied / collapsed}, \emph{not a transfer}. We share the
+        headline, URL and label only, never the article text.
+\end{itemize}
+
+\sect{What we build and how we measure it}
+\begin{itemize}
+  \item \textbf{GraphRAG (core).} The transfer data is a Neo4j knowledge graph (players, clubs, transfers, valuations,
+        teammate links). Instead of retrieving text chunks, a LangGraph agent plans up to 6 calls to parameterised graph
+        tools (player search, club selling pipeline, teammate paths, value history, PageRank hubs) and retrieves the
+        exact sub-graph that answers the question. This handles what chunk retrieval cannot: filters, aggregations and
+        multi-hop paths (``who connects player A to player B?''). Every claim cites the graph ids it rests on, and a
+        deterministic verifier removes any claim whose ids or figures are not in the retrieved data.
+  \item \textbf{Document RAG.} For rules and context, the same router sends the question to an embedding index over
+        regulation and Wikipedia chunks; claims cite the passage. If neither source holds the answer, the assistant
+        refuses. \emph{Test set (both):} 20 questions on the real data with expected answers, 5 of them with no answer in our data;
+        we report correct answers, correct citations and correct refusals.
+  \item \textbf{Fine-tuning.} A small encoder (DistilBERT or similar) fine-tuned on the labelled headlines. It filters
+        the news feed before rumour extraction. \emph{Test set:} a held-out 20\,\% never used for training; we compare
+        accuracy and macro-F1 with the base model (zero-shot) and with a plain LLM prompt.
+  \item \textbf{Demo:} a Gradio app on a public Hugging Face Space, with a question box and a headline box.
+\end{itemize}
+
+\sect{Example inputs and expected outputs}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{6.4cm}X@{}}
+\toprule
+\textbf{Input} & \textbf{Expected output} \\
+\midrule
+``Which left-backs under 23 are valued below \texteuro 10M in the Premier League?'' &
+A list of players with age, club and latest market value, each cited with its graph id (\texttt{Player:\ldots}). \\
+``Can a player be registered with three clubs in one season?'' &
+Yes: at most three clubs per season, but official matches for only two (FIFA RSTP, Article 5), with the passage cited. \\
+Headline: ``Chelsea in talks to sign Benfica midfielder'' & Class \emph{rumour}. \\
+\midrule
+\emph{No answer:} ``What fee did Real Madrid pay Tottenham in 2013?'' &
+Says the data starts in 2015 and does not answer, rather than guessing. \\
+\bottomrule
+\end{tabularx}
+
+\sect{Who does what}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}l X >{\bfseries}l X@{}}
+Raphael Hazan & Document corpus, test set &
+Nicolas Salapete & Gradio app, HF Space deployment \\
+Edouard Souied & Headline labelling, fine-tuning &
+Josh Soussan & GraphRAG and document RAG \\
+\end{tabularx}\\[1pt]
+\textit{All together:} the report and the reproducible notebook.
+
+\sect{Note to the instructor}
+The GraphRAG part builds on our Graph Databases project (Neo4j transfer graph and a LangGraph agent over it).
+What is new for this course: the document RAG, the fine-tuned classifier, the Gradio / Hugging Face demo, the new test sets and the report.
+The players are public figures in a CC0 dataset; please tell us if this conflicts with the ``no personal data'' rule.
+
+\end{document}

@@ -3,6 +3,7 @@
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
 
 from app.config import get_settings
@@ -25,6 +26,7 @@ def search_players(position: str) -> str:
 def use_provider(monkeypatch, provider: str, **extra: str) -> None:
     """Point the settings to `provider` (and any extra variables), bypassing the cache."""
     monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setenv("LLM_FALLBACK_MODELS", "")  # whatever `.env` says, unless a test sets it
     for key, value in extra.items():
         monkeypatch.setenv(key, value)
     get_settings.cache_clear()
@@ -59,7 +61,7 @@ def test_openai_compatible_provider_uses_base_url(monkeypatch):
         LLM_MODEL_SMALL="tiny-model",
     )
     model = get_chat_model("small")
-    assert type(model).__name__ == "ChatOpenAI"
+    assert isinstance(model, ChatOpenAI)  # ResilientChatOpenAI: extra attempts and tool-call repair
     assert model.model_name == "tiny-model"
     assert str(model.openai_api_base).startswith("https://nano-gpt.example")
 

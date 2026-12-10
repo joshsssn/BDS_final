@@ -297,7 +297,7 @@ def test_service_not_implemented_is_traced_as_a_failure():
     agent, _, _ = make_agent([RouteDecision()], [tool_call("similar_players", player_id=1), AIMessage("x"), AgentDraft()])
     answer = agent.ask("Who is similar to player 1?")
     assert not answer.trace[0].succeeded and "not implemented" in answer.trace[0].summary
-    assert "could not find" in answer.answer
+    assert "not in our data" in answer.answer and answer.refused  # nothing verifiable: a fixed refusal (BDS)
 
 
 def test_search_tool_adds_ages_and_evidence():
@@ -314,7 +314,8 @@ def test_api_answers_with_the_fake_provider(api_no_db):
     assert response.status_code == 200 and response.json()["refused"]
     response = api_no_db.post("/api/agent/ask", json={"question": "Which clubs sell the most players?"})
     body = response.json()
-    assert response.status_code == 200 and not body["refused"] and body["claims"] == []
+    # The fake writer returns no claim: the verifier answers with the fixed "not in our data" refusal (BDS).
+    assert response.status_code == 200 and body["refused"] and body["claims"] == []
 
 
 # ---------- helpers ----------

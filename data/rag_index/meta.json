@@ -1,0 +1,17 @@
+{
+  "model": "BAAI/bge-small-en-v1.5",
+  "dimension": 384,
+  "n_chunks": 1503,
+  "n_documents": 46,
+  "fingerprint": "511718105299f45ac133dccbbedadd1897b12816c910ca1412f36fbcd3d135a2",
+  "chunking": {
+    "target_words": 280,
+    "max_words": 350,
+    "overlap_words": 40,
+    "min_chunk_words": 8,
+    "version": 1
+  },
+  "embedded_now": 0,
+  "embedding_seconds": 0.05,
+  "built_at": "2026-12-10T20:13:57"
+}

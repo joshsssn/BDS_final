@@ -3,6 +3,10 @@
 Tools never write Cypher of their own: they call the service methods of `app/services/`.
 In tests, pass fake services with the same method names.
 
+`search_documents` (BDS project) is the one tool that does not read the graph: it searches the embedding index of
+regulation and Wikipedia passages (`rag.retrieve.search`, injected as `documents`). Its evidence ids are the
+citation ids of the passages, `Doc:<doc_id>#<section>`, and only passages above the relevance threshold count.
+
 Every tool returns a `ToolResult`: the data, the nature of what it states (`verified`, `predicted`, `rumour`)
 and the graph ids (`Label:id`) the writer may cite as evidence. The only exception to "no Cypher here" is
 `cypher_fallback`, which runs LLM-generated Cypher after `CypherValidator` accepted it, in a read transaction.
@@ -18,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.guardrails import CypherValidator, strip_literals
 from app.agent.names import expand_nickname
+from app.config import get_settings
 from app.models.agent import Nature
 from app.models.players import PlayerSearch
 from app.services.clubs import ClubService
@@ -26,6 +31,14 @@ from app.services.players import PlayerService
 from app.services.rumours import RumourService
 
 MAX_RESULT_CHARS = 4000
+# Passages are long: a search result may use more of the planner's context than a graph result.
+MAX_DOCUMENT_RESULT_CHARS = 9000
+DOCUMENT_TOOL = "search_documents"
+# Characters of each passage shown to the planner and the writer (chunks are 200-350 words, about 2,000 characters).
+MAX_PASSAGE_CHARS = 2400
+
+# `documents(query, k)` returns passages as `rag.retrieve.search` does.
+DocumentSearch = Callable[[str, int], list[dict[str, Any]]]
 
 # Nature of what each hypothesis tool states; every other tool states verified facts.
 TOOL_NATURES: dict[str, Nature] = {"predicted_moves": "predicted", "rumours": "rumour"}
@@ -75,11 +88,12 @@ class ToolResult(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
     data: Any = None
     error: str | None = None
+    max_chars: int = Field(MAX_RESULT_CHARS, exclude=True)
 
     def to_message(self) -> str:
         """Compact JSON for the LLM, truncated to keep the context small."""
         text = json.dumps(self.model_dump(exclude={"tool"}), default=str, ensure_ascii=False)
-        return text if len(text) <= MAX_RESULT_CHARS else text[:MAX_RESULT_CHARS] + "...(truncated)"
+        return text if len(text) <= self.max_chars else text[: self.max_chars] + "...(truncated)"
 
 
 class ResolveArgs(BaseModel):
@@ -142,6 +156,13 @@ class RankArgs(BaseModel):
     limit: int = Field(10, ge=1, le=50)
 
 
+class DocumentArgs(BaseModel):
+    """Arguments of `search_documents`."""
+
+    query: str = Field(description="What to look for, in English, e.g. 'maximum number of clubs per season'")
+    k: int = Field(5, ge=1, le=8, description="Number of passages")
+
+
 class CypherArgs(BaseModel):
     """Arguments of `cypher_fallback`."""
 
@@ -159,6 +180,11 @@ def query_nature(query: str) -> Nature:
     if "PREDICTED_" in text:
         return "predicted"
     return "verified"
+
+
+def passage_score(hit: dict[str, Any]) -> float:
+    """Relevance of a retrieved passage: its cosine similarity when known, else its ranking score."""
+    return float(hit.get("dense_score", hit.get("score", 0.0)) or 0.0)
 
 
 def failure(tool: str, error: str, data: Any = None) -> ToolResult:
@@ -191,13 +217,30 @@ def evidence_from_rows(rows: Any) -> list[str]:
 class ToolBox:
     """Bundles the services the agent's tools are built on."""
 
-    def __init__(self, players: PlayerService, clubs: ClubService, gds: GdsService, rumours: RumourService):
+    def __init__(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+        self,
+        players: PlayerService,
+        clubs: ClubService,
+        gds: GdsService,
+        rumours: RumourService,
+        documents: DocumentSearch | None = None,
+        min_document_score: float | None = None,
+    ):
         self.players = players
         self.clubs = clubs
         self.gds = gds
         self.rumours = rumours
+        self.documents = documents
+        self.min_document_score = (
+            get_settings().rag_min_score if min_document_score is None else min_document_score
+        )
         self.validator = CypherValidator()
         self.today = date.today()
+
+    @property
+    def has_documents(self) -> bool:
+        """True when the document index is wired in (the `search_documents` tool exists)."""
+        return self.documents is not None
 
     # ---------- one method per tool (each calls one service method) ----------
 
@@ -324,10 +367,52 @@ class ToolBox:
             data["note"] = "Rows carry no id column, so they cannot be cited: rerun the query returning the ids."
         return ToolResult(tool="cypher_fallback", nature=nature, evidence_ids=evidence, data=data)
 
+    def search_documents(self, query: str, k: int = 5) -> ToolResult:
+        """Regulation and Wikipedia passages about `query`; only passages above the relevance threshold can be cited."""
+        if self.documents is None:
+            return failure(DOCUMENT_TOOL, "the document index is not available")
+        hits = self.documents(query, k)
+        relevant = [hit for hit in hits if passage_score(hit) >= self.min_document_score]
+        passages = [
+            {
+                "id": hit.get("citation") or f"Doc:{hit['chunk_id']}",
+                "document": hit.get("title", ""),
+                "section": hit.get("section", ""),
+                "text": str(hit.get("text", ""))[:MAX_PASSAGE_CHARS],
+                "source_url": hit.get("source_url", ""),
+                "score": round(passage_score(hit), 3),
+            }
+            for hit in relevant
+        ]
+        data: dict[str, Any] = {"query": query, "relevant": bool(passages), "passages": passages}
+        if not passages:
+            best = max((passage_score(hit) for hit in hits), default=0.0)
+            data["note"] = (
+                f"No passage is relevant enough (best similarity {best:.2f} < {self.min_document_score:.2f}): "
+                + "the documents do not cover this question."
+            )
+        evidence = [passage["id"] for passage in passages]
+        return ToolResult(tool=DOCUMENT_TOOL, evidence_ids=evidence, data=data, max_chars=MAX_DOCUMENT_RESULT_CHARS)
+
     # ---------- LangChain wiring ----------
 
     def specs(self) -> dict[str, tuple[Callable[..., ToolResult], type[BaseModel], str]]:
-        """Name -> (method, argument schema, description) of every tool."""
+        """Name -> (method, argument schema, description) of every tool (`search_documents` only with documents)."""
+        specs = self.graph_specs()
+        if self.documents is not None:
+            specs[DOCUMENT_TOOL] = (
+                self.search_documents,
+                DocumentArgs,
+                "Search the rulebooks and reference texts (FIFA Regulations on the Status and Transfer of Players, "
+                + "FIFA Football Agent Regulations, UEFA Club Licensing and Financial Sustainability Regulations, "
+                + "Wikipedia pages on the 7 leagues, transfer windows, loans, Bosman, homegrown rules and the main "
+                + "clubs). Use it for rules, definitions and context, never for player or transfer figures. Cite "
+                + "passages by their `Doc:...` id.",
+            )
+        return specs
+
+    def graph_specs(self) -> dict[str, tuple[Callable[..., ToolResult], type[BaseModel], str]]:
+        """Name -> (method, argument schema, description) of the tools that read the graph."""
         return {
             "resolve_entity": (self.resolve_entity, ResolveArgs, "Find player or club ids from a name."),
             "search_players": (
@@ -401,8 +486,8 @@ class ToolBox:
         except Exception as error:  # pylint: disable=broad-exception-caught
             return failure(name, f"{type(error).__name__}: {error}"[:300])
 
-    def as_langchain_tools(self) -> list[StructuredTool]:
-        """Tool definitions to bind to the planner model (execution goes through `run`)."""
+    def as_langchain_tools(self, names: set[str] | None = None) -> list[StructuredTool]:
+        """Tool definitions to bind to the planner model (execution goes through `run`), optionally only `names`."""
         return [
             StructuredTool.from_function(
                 func=lambda _name=name, **kwargs: self.run(_name, kwargs).to_message(),
@@ -411,4 +496,5 @@ class ToolBox:
                 args_schema=schema,
             )
             for name, (_, schema, description) in self.specs().items()
+            if names is None or name in names
         ]

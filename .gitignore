@@ -27,3 +27,11 @@ ml/artifacts/
 .vscode/
 .idea/
 .DS_Store
+
+# BDS final project
+models/
+results/classifier/llm_cache.json
+.venv/
+!data/docs/
+!data/headlines/
+!data/rag_index/

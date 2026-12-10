@@ -1,0 +1,166 @@
+Title: Expected goals (Wikipedia)
+Source: https://en.wikipedia.org/wiki/Expected_goals
+License: CC BY-SA 4.0 (Wikipedia contributors)
+
+Expected goals (xG) is a statistical metric in association football that assigns a probability that each shot will result in a goal. By summing these probabilities, xG is used to estimate how many goals a team or player would be expected to score given the chances created, independent of whether those chances were actually converted.
+xG values are produced by statistical or machine-learning models trained on historical shot data. Implementations differ in the data they use (for example, event data alone versus models that also incorporate positional or contextual information) and in which shot features are included; as a result, xG figures from different providers are not necessarily directly comparable.
+The same general approach has also been applied in ice hockey analytics, where "expected goals" models have been used as an alternative to goals for evaluating team and player performance in a low-scoring sport.
+
+== Meaning ==
+In association football, expected goals (xG) assigns each shot a value between 0 and 1 representing the estimated probability that the shot becomes a goal. The sum of these shot probabilities is an expected value for goals scored over a set of shots (for example, a match, season, or a player's attempts), so team and player xG totals are commonly reported alongside goals scored.
+xG values are produced by statistical models trained on historical shot outcomes. Models typically include features describing the shot attempt and its context, such as shot location (often expressed via distance and angle), body part used, and type of assist or phase of play, though the exact inputs and definitions depend on the data source and provider.
+As a probability, an xG value of 0.3 is commonly interpreted as meaning that shots of similar characteristics would be expected to be scored around 30% of the time over many repeated instances; it is not a statement about the outcome of any single shot.
+Because xG is model-based, different implementations can assign different probabilities to the same shot, particularly when they use different event definitions or additional information such as contextual or positional data.
+
+== History and application of xG ==
+
+=== Association football ===
+There is some debate about the origin of the term expected goals. Vic Barnett and his colleague Sarah Hilditch referred to "expected goals" in their 1993 paper that investigated the effects of artificial pitch (AP) surfaces on home team performance in association football in England. Their paper included this observation:
+
+Quantitatively we find for the AP group about 0.15 more goals per home match than expected and, allowing for the lower than expected goals against in home matches, an excess goal difference (for home matches) of about 0.31 goals per home match. Over a season this yields about 3 more goals for, an improved goal difference of about 6 goals.
+
+Jake Ensum, Richard Pollard and Samuel Taylor (2004) reported their study of data from 37 matches in the 2002 FIFA World Cup in which 930 shots and 93 goals were recorded. Their research sought "to investigate and quantify 12 factors that might affect the success of a shot". Their logistic regression identified five factors that had a significant effect on determining the success of a kicked shot: distance from the goal; angle from the goal; whether or not the player taking the shot was at least 1 m away from the nearest defender; whether or not the shot was immediately preceded by a cross; and the number of outfield players between the shot-taker and goal. They concluded "the calculation of shot probabilities allows a greater depth of analysis of shooting opportunities in comparison to recording only the number of shots". In a subsequent paper (2004), Ensum, Pollard and Taylor combined data from the 1986 and 2002 World Cup competitions to identify three significant factors that determined the success of a kicked shot: distance from the goal; angle from the goal; and whether or not the player taking the shot was at least 1 m away from the nearest defender. More recent studies have identified similar factors as relevant for xG metrics.
+Howard Hamilton (2009) proposed "a useful statistic in soccer" that "will ultimately contribute to what I call an 'expected goal value' — for any action on the field in the course of a game, the probability that said action will create a goal".
+Sander Itjsma (2011) discussed "a method to assign different value to different chances created during a football match" and in doing so concluded:
+
+we now have a system in place in order to estimate the overall value of the chances created by either team during the match. Knowing how many goals a team is expected to score from its chances is of much more value than just knowing how many attempts to score a goal were made. Other applications of this method of evaluation would be to distinguish a lack of quality attempts created from a finishing problem or to evaluate defensive and goalkeeping performances. And a third option would be to plot the balance of play during the match in terms of the quality of chances created in order to graphically represent how the balance of play evolved during the match. 
+
+Sarah Rudd (2011) discussed probable goal scoring patterns (P(Goal)) in her use of Markov chains for tactical analysis (including the proximity of defenders) from 123 games in the 2010-2011 English Premier League season. In a video presentation of her paper at the 2011 New England Symposium of Statistics in Sport, Rudd reported her use of analysis methods to compare "expected goals" with actual goals and her process of applying weightings to incremental actions for P(goal) outcomes.
+In April 2012, Sam Green wrote about 'expected goals' in his assessment of Premier League goalscorers. He asked "So how do we quantify which areas of the pitch are the most likely to result in a goal and therefore, which shots have the highest probability of resulting in a goal?". He added: 
+
+If we can establish this metric, we can then accurately and effectively increase our chances of scoring and therefore winning matches. Similarly, we can use this data from a defensive perspective to limit the better chances by defending key areas of the pitch.
+
+Green proposed a model to determine "a shot's probability of being on target and/or scored". With this model "we can look at each player's shots and tally up the probability of each of them being a goal to give an expected goal (xG) value".
+
+=== Ice hockey ===
+In 2004, Alan Ryder shared a methodology for the study of the quality of an ice hockey shot on goal. His discussion started with this sentence "Not all shots on goal are created equal". Ryder's model for the measurement of shot quality was:
+
+Collect the data and analyze goal probabilities for each shooting circumstance
+Build a model of goal probabilities that relies on the measured circumstance
+For each shot, determine its goal probability
+Expected Goals: EG = the sum of the goal probabilities for each shot
+Neutralize the variation in shots on goal by calculating Normalized Expected Goals
+Shot Quality Against
+
+Ryder concluded:
+
+The model to get to expected goals given the shot quality factors is simply based on the
+data. There are no meaningful assumptions made. The analytic methods are the classics
+from statistics and actuarial science. The results are therefore very credible.
+
+In 2007, Ryder issued a product recall notice for his shot quality model. He presented "a cautionary note on the calculation of shot quality" and pointed to "data quality problems with the measurement of the quality of a hockey team's shots taken and allowed".
+He reported:
+
+I have been worried that there is a systemic bias in the data. Random errors don't concern me. They even out over large volumes of data. But I do think that ... the scoring in certain rinks has a bias towards longer or shorter shots, the most dominant factor in a shot quality model. And I set out to investigate that possibility.
+The term 'expected goals' appeared in a paper about ice hockey performance presented by Brian Macdonald at the MIT Sloan Sports Analytics Conference in 2012. Macdonald's method for calculating expected goals was reported in the paper:
+
+We used data from the last four full NHL seasons. For each team, the season was split into two halves. Since midseason trades and injuries can have an impact on a team's performance, we did not use statistics from the first half of the season to predict goals in the second half. Instead, we split the season into odd and even games, and used statistics from odd games to predict goals in even games. Data from 2007-08, 2008-09, and 2009-10 was used as the training data to estimate the parameters in the model, and data from the entire 2010-11 was set aside for validating the model. The model was also validated using 10-fold cross-validation. Mean squared error (MSE) of actual goals and predicted goals was our choice for measuring the performance of our models.
+
+== Model inputs and methods ==
+xG models are typically trained on historical data in which each shot is labelled by whether it resulted in a goal. Many implementations rely on event data that describe the shot and its immediate context, such as distance and angle to goal, body part, type of assist, and whether the attempt was a set piece. Other approaches use synchronised positional (tracking) data to incorporate spatial context, such as the locations of defenders and the goalkeeper at the time of the shot, with the aim of improving probability estimates compared with models based on event data alone.
+A variety of modelling techniques have been used, ranging from logistic regression and other probabilistic classifiers to more complex machine-learning approaches. Some studies extend shot-based models by incorporating information from sequences of actions leading to the shot, reflecting the view that chance quality can depend on the build-up as well as the shot itself. Research has explored more interpretable formulations, such as Bayesian mixed models, to make the influence of shot characteristics and surrounding opponents easier to communicate to practitioners.
+Because xG is a probabilistic estimate, model evaluation is commonly framed in terms of both how well a model separates goals from non-goals (discrimination) and how well predicted probabilities align with observed scoring frequencies (calibration). Differences in underlying data (including event definitions and availability of contextual variables) and in modelling choices can therefore lead to systematic differences between xG values produced by different models for the same set of shots.
+
+== Mathematical formulation ==
+A common way to formalise expected goals is to treat each shot as a Bernoulli trial with an estimated probability of scoring. For a set of shots indexed by i=1,…,n, let pi be the expected-goals value for shot i, interpreted as the estimated probability that the shot becomes a goal. The total expected goals for the set of shots is then
+xG=∑i=1npi.
+If Xi is a random variable indicating whether shot i results in a goal (Xi=1) or not (Xi=0), with Pr⁡(Xi=1)=pi, then the total goals scored is G=∑iXi and its expected value is
+𝔼[G]=∑i=1n𝔼[Xi]=∑i=1npi=xG.
+Often shots are assumed to be independent, in which case the variance is Var(G)=∑ipi(1−pi). The probability of scoring at least one goal from the set is 1−∏i(1−pi).
+In practice, independence is an approximation because shots within a match may be correlated.
+
+=== Illustrative example ===
+Suppose a team takes three shots with the following probabilities of scoring: p1=0.20, p2=0.10 and p3=0.40. The total expected goals is xG=0.20+0.10+0.40=0.70, meaning the team would be expected to score 0.70 goals on average from many repeated sets of chances with similar characteristics. Under an independence assumption, the probability of scoring at least one goal from these three shots is
+1−(1−0.20)(1−0.10)(1−0.40)=1−(0.8×0.9×0.6)=0.568.
+
+=== Model-based estimation ===
+In practice, the shot probabilities pi are estimated from historical data by fitting a model that maps shot characteristics to the probability of scoring. Studies distinguish between the data representation (for example, event data versus synchronised tracking data), the feature set (which variables are provided to the model), and the model family (for example, regression or other machine-learning approaches). Because providers may use different event definitions, variable availability, and modelling choices, xG values for the same shot can differ across implementations.
+Many published models estimate pi by applying a function to a linear predictor (a weighted combination of features). A common baseline is logistic regression, where the estimated probability is
+pi=11+exp⁡(−zi),zi=β0+β⊤xi,
+with coefficients β learned from data.
+The following worked calculations are illustrative examples of how probability estimates can be computed once a model is fitted.
+
+==== Example 1: A simple shot-based model (distance and angle) ====
+Many xG models start from information that is recorded for most shots, such as how far the shot was from goal and how open the angle to goal was. A fitted statistical model first produces a numerical score for the shot and then converts that score into a probability between 0 and 1. Logistic regression is a common baseline model of this kind in the literature.
+For illustration, suppose the model uses distance to goal d (metres) and shot angle a (radians), and has illustrative coefficients:
+β0=−1.50,βd=−0.08,βa=0.90.
+For a shot with d=12 and a=0.70, the model's score is
+z=β0+βdd+βaa.
+Substituting the values gives
+z=−1.50+(−0.08)(12)+(0.90)(0.70).
+Evaluating each term,
+(−0.08)(12)=−0.96,(0.90)(0.70)=0.63,
+so
+z=−1.50−0.96+0.63=−1.83.
+The probability estimate is obtained by applying the logistic function
+p=11+exp⁡(−z).
+With z=−1.83,
+p=11+exp⁡(1.83)≈11+6.23≈0.14.
+The model would therefore assign this shot an expected-goals value of about xG≈0.14, meaning that shots with similar characteristics would be expected to be scored about 14% of the time over many comparable attempts.
+
+==== Example 2: Adding positional context (defensive pressure) ====
+Some models add contextual information available from tracking or enriched event data, such as an indicator of defensive pressure at the moment of the shot. This can be represented by including an additional variable in the score.
+Continuing Example 1, suppose the model includes a pressure variable P scaled from 0 (no pressure) to 1 (high pressure), with coefficient βP=−1.20. The score becomes
+z′=β0+βdd+βaa+βPP.
+Using the same shot as Example 1 (d=12, a=0.70) and taking P=0.80,
+z′=z+βPP.
+From Example 1, z=−1.83, so
+βPP=(−1.20)(0.80)=−0.96,
+and therefore
+z′=−1.83−0.96=−2.79.
+Applying the logistic function,
+p′=11+exp⁡(−z′),
+so with z′=−2.79,
+p′=11+exp⁡(2.79)≈11+16.3≈0.058.
+In this illustrative calculation, adding pressure reduces the estimate from about 0.14 to about 0.06 for the same distance-and-angle shot, because the model treats the context as making the chance more difficult.
+
+==== Example 3: Incorporating build-up information (sequence features) ====
+We can extend shot-based xG by including information from the sequence of actions leading to the shot (for example, the type of pass that created the chance). One simplified way to represent this is to add indicator variables to the score.
+Continuing Example 1, suppose the model includes two binary variables:
+
+T, where T=1 if the shot followed a through ball and T=0 otherwise, and
+C, where C=1 if the shot followed a cutback pass and C=0 otherwise.
+Suppose the illustrative coefficients are γT=0.50 and γC=0.70. The score becomes
+z″=β0+βdd+βaa+γTT+γCC.
+Using the same base shot from Example 1, z=−1.83. If T=1 and C=1,
+γTT+γCC=0.50(1)+0.70(1)=1.20,
+so
+z″=z+1.20=−1.83+1.20=−0.63.
+Applying the logistic function,
+p″=11+exp⁡(−z″),
+so with z″=−0.63,
+p″=11+exp⁡(0.63)≈11+1.88≈0.35.
+This illustrative calculation shows how incorporating build-up context can change the estimated probability even when the shot location and angle are unchanged.
+
+==== Example 4: Aggregating shot probabilities into match totals ====
+Once probabilities have been estimated for individual shots, match or season totals are obtained by summing them. Suppose a team has three shots with estimated probabilities
+p1=0.14,p2=0.06,p3=0.35.
+The expected-goals total is
+xG=p1+p2+p3=0.14+0.06+0.35=0.55.
+Under the independence assumption, the probability of scoring at least one goal from the three shots is
+1−(1−p1)(1−p2)(1−p3).
+Substituting the values gives
+1−(0.86)(0.94)(0.65)≈1−0.526≈0.475.
+On the same assumption, if G is the total number of goals from the three shots, then
+Var(G)=∑i=13pi(1−pi).
+Evaluating the terms,
+p1(1−p1)=0.14(0.86)=0.1204,p2(1−p2)=0.06(0.94)=0.0564,p3(1−p3)=0.35(0.65)=0.2275,
+so
+Var(G)≈0.1204+0.0564+0.2275=0.4043.
+Model outputs are assessed for discrimination and calibration, and differences in data availability and event definitions can produce systematic differences between models.
+
+== Related metrics and variants ==
+Expected goals against (xGA) is typically defined as the sum of the xG probabilities for shots conceded by a team, and expected goal difference (xGD) as the difference between xG for and xGA over the same sample of matches or minutes.
+Expected assists (xA) is used to estimate chance creation from passing. In Opta's terminology, xA measures the likelihood that a completed pass becomes a goal assist, based on factors such as pass type and end location, and can be aggregated for players or teams over a match or season.
+Opta's expected goals on target (xGOT) is a post-shot model defined for on-target shots, combining the original xG value with information about where the shot ended up within the goalmouth; it is therefore used in some analyses of shooting and goalkeeping performance.
+
+== Limitations and criticism ==
+xG is not a single standardised statistic: models differ in their underlying data, event definitions and included features, and these choices can lead to systematically different probability estimates for the same shots. As a result, xG values from different providers are not always directly comparable, particularly when one model includes additional contextual or positional information that another lacks.
+Because xG outputs are probabilities, evaluating an xG model involves both whether it separates goals from non-goals and whether its predicted probabilities match observed scoring frequencies (calibration). Data availability can be a limiting factor: models trained on short time windows or on datasets with restricted variables may be less stable or less well calibrated than models trained on larger, richer datasets.
+
+=== Sample size and variance ===
+xG totals from a single match (or other short sample) can be volatile, and differences between xG and actual goals over small samples can be driven by randomness as well as by systematic differences in chance quality or performance. For this reason, xG-based comparisons are typically interpreted more cautiously over short periods than over longer samples such as seasons or multi-season datasets.
+
+=== Interpretation pitfalls ===
+At the player level, comparisons between goals scored and xG are often used to discuss "over-" or "under-performance", but such differences can be noisy over limited samples and can reflect modelling choices and biases as well as player skill. In addition, because xG models differ in what they treat as part of the chance (for example, which contextual variables are included), the same player's "goals minus xG" can change depending on the model and data source used.
+Some analyses use post-shot variants that incorporate information about shot placement to separate pre-shot chance quality from the execution of shots and goalkeeping outcomes; such measures are intended to reduce ambiguity about whether a deviation from pre-shot xG reflects shot execution or other factors.

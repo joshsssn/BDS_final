@@ -1,0 +1,59 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.7cm,top=1.4cm,bottom=1.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\newcommand{\sect}[1]{\vspace{5pt}{\large\bfseries #1}\par\vspace{1pt}}
+\newcommand{\subsect}[1]{\vspace{2pt}{\bfseries #1}\par}
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Football Scout Assistant}\\[2pt]
+{\large Final report \,·\, Business Data Science, AIDAMS \,·\, Hassan Amraoui}\\[2pt]
+Raphael Hazan \,·\, Nicolas Salapete \,·\, Edouard Souied \,·\, Josh Soussan\\[2pt]
+Demo: \TODO{Space URL} \,·\, Code: \url{https://github.com/joshsssn/BDS_final}
+\end{center}
+
+\sect{1. The business need, and why RAG and fine-tuning}
+Scouts and club analysts answer the same questions every transfer window: which players fit a profile and budget,
+where a club usually sells, what the rules allow, and which press reports are real moves rather than gossip.
+The answers sit in three very different places, so we use one technique per kind of source:
+\begin{itemize}
+  \item \textbf{Structured facts} (players, clubs, transfers, market values) need filters, aggregations and multi-hop
+        paths. Chunk retrieval cannot do that, so we keep them in a Neo4j graph and retrieve the exact sub-graph
+        through parameterised tools (\emph{GraphRAG}).
+  \item \textbf{Rules and context} (FIFA and UEFA regulations, Wikipedia) are prose: an embedding index retrieves
+        passages that the answer cites (\emph{document RAG}).
+  \item \textbf{Tagging headlines} is a repetitive classification task with a fixed label set: a small fine-tuned
+        encoder is cheaper, faster and more stable than prompting an LLM for every headline (\emph{fine-tuning}).
+\end{itemize}
+\textbf{What is new for this course.} The Neo4j graph and the first version of the LangGraph agent come from our Graph
+Databases project. New here, and evaluated on their own: the document corpus and RAG index, the router between graph
+and documents with refusals, the labelled headline dataset and fine-tuned classifier, the two test sets, the Gradio
+app on Hugging Face and this report.
+
+\sect{2. What we built}
+\TODO{data, pipeline, models, choices}
+
+\sect{3. Results}
+\TODO{numbers, examples that work and fail}
+
+\sect{4. What we would do next}
+\TODO{next steps}
+
+\sect{5. Where AI tools helped, and where they were wrong}
+\TODO{AI tools note}
+
+\end{document}
